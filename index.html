@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CONNECT 4 特訓道場 — 4段階難易度＆絶対勝てない本気AI</title>
+  <title>AI対戦ミニゲーム特訓道場 — CHESS & CONNECT 4</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -19,6 +19,7 @@
           boxShadow: {
             redGlow: '0 0 24px rgba(239, 68, 68, 0.55), inset 0 2px 6px rgba(255, 255, 255, 0.35)',
             yellowGlow: '0 0 24px rgba(250, 204, 21, 0.55), inset 0 2px 6px rgba(255, 255, 255, 0.4)',
+            blueGlow: '0 0 26px rgba(59, 130, 246, 0.45)',
             boardFrame: '0 22px 54px -12px rgba(0, 0, 0, 0.8), inset 0 2px 4px rgba(147, 197, 253, 0.25)',
           },
         },
@@ -26,77 +27,488 @@
     };
   </script>
   <style>
-    /* コマの落下アニメーション */
+    /* コマの落下アニメーション（コネクトフォー用） */
     @keyframes dropPiece {
-      0% {
-        transform: translateY(var(--drop-start, -420px)) scale(0.96);
-        opacity: 0.92;
-      }
-      72% {
-        transform: translateY(0px) scale(1);
-        opacity: 1;
-      }
-      86% {
-        transform: translateY(-7px) scale(1.02, 0.97);
-      }
-      100% {
-        transform: translateY(0px) scale(1);
-      }
+      0% { transform: translateY(var(--drop-start, -420px)) scale(0.96); opacity: 0.92; }
+      72% { transform: translateY(0px) scale(1); opacity: 1; }
+      86% { transform: translateY(-7px) scale(1.02, 0.97); }
+      100% { transform: translateY(0px) scale(1); }
     }
-
-    /* 勝利4目並べラインの強調パルス */
     @keyframes winPulse {
-      0%, 100% {
-        transform: scale(1);
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 28px rgba(255, 255, 255, 0.85);
-      }
-      50% {
-        transform: scale(1.08);
-        box-shadow: 0 0 0 5px rgba(255, 255, 255, 1), 0 0 42px rgba(255, 255, 255, 1);
-      }
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 28px rgba(255, 255, 255, 0.85); }
+      50% { transform: scale(1.08); box-shadow: 0 0 0 5px rgba(255, 255, 255, 1), 0 0 42px rgba(255, 255, 255, 1); }
     }
+    .disc-drop { animation: dropPiece var(--drop-duration, 340ms) cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .disc-win { animation: winPulse 1.15s ease-in-out infinite; z-index: 20; }
 
-    .disc-drop {
-      animation: dropPiece var(--drop-duration, 340ms) cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    .disc-win {
-      animation: winPulse 1.15s ease-in-out infinite;
-      z-index: 20;
-    }
-
-    /* コネクトフォー筐体の青系立体グラデーション */
+    /* コネクトフォー筐体 */
     .connect4-cabinet {
       background: linear-gradient(165deg, #2563eb 0%, #1d4ed8 48%, #172554 100%);
       border: 2px solid rgba(147, 197, 253, 0.38);
     }
-
-    /* 凹んだスロット穴 */
     .slot-well {
       background: radial-gradient(circle at 35% 30%, #0d1322 0%, #060911 75%, #03050a 100%);
       box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.92), 0 1px 1px rgba(147, 197, 253, 0.16);
     }
-
-    /* 赤コマ・黄コマの質感 */
     .disc-red {
       background: radial-gradient(circle at 32% 28%, #fca5a5 0%, #ef4444 35%, #b91c1c 82%, #7f1d1d 100%);
       box-shadow: 0 4px 14px rgba(239, 68, 68, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.35);
     }
-
     .disc-yellow {
       background: radial-gradient(circle at 32% 28%, #fef08a 0%, #facc15 36%, #ca8a04 82%, #854d0e 100%);
       box-shadow: 0 4px 14px rgba(250, 204, 21, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.45);
     }
+
+    /* チェス盤マス配色（ディープブルー＆スレートシルバー） */
+    .chess-sq-light {
+      background: linear-gradient(145deg, #cbd5e1 0%, #94a3b8 100%);
+    }
+    .chess-sq-dark {
+      background: linear-gradient(145deg, #1e3a8a 0%, #172554 100%);
+    }
+    .chess-piece-white {
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9), 0 0 2px #000000, 0 0 10px rgba(239, 68, 68, 0.45);
+    }
+    .chess-piece-black {
+      color: #090d16;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65), 0 0 8px rgba(56, 189, 248, 0.55);
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-red-500/30 selection:text-red-200">
-  <div class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
 
+  <!-- =======================================================================
+       1. ゲーム選択ハブ画面（サイト起動時に最初に表示）
+       ======================================================================= -->
+  <div id="portalView" class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col gap-7">
+    <header class="bg-gradient-to-br from-slate-900 via-blue-950/60 to-red-950/40 border border-blue-500/25 rounded-3xl p-6 sm:p-8 shadow-2xl">
+      <div class="flex flex-wrap items-center gap-2 mb-2">
+        <span class="px-3 py-1 rounded-full text-xs font-black tracking-wider bg-gradient-to-r from-blue-600/30 to-red-600/30 border border-blue-400/30 text-blue-200">
+          AI BATTLE ARCADE HUB
+        </span>
+        <span class="text-xs font-bold text-slate-400">4段階難易度＆本気AI搭載ミニゲーム集</span>
+      </div>
+      <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white">
+        AI対戦ミニゲーム特訓道場
+      </h1>
+      <p class="text-sm sm:text-base text-slate-300 mt-2 leading-relaxed">
+        遊びたいゲームを選択してください。すべてのゲームに「イージー」から手加減ゼロの「インポッシブル（本気AI）」までの4段階難易度、思考解析、一手戻す機能を搭載しています。
+      </p>
+    </header>
+
+    <!-- ゲーム選択カード一覧（今後ミニゲームを増やすときはここにカードを追加） -->
+    <section aria-label="ゲーム一覧" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <!-- チェスカード -->
+      <button
+        id="launchChessBtn"
+        type="button"
+        class="group text-left bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950/70 hover:to-blue-900/60 border-2 border-blue-500/30 hover:border-red-500/70 rounded-3xl p-6 shadow-xl hover:shadow-blueGlow transition-all duration-200 cursor-pointer flex flex-col justify-between gap-5"
+      >
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-red-500/20 text-red-300 border border-red-500/40">
+              NEW • 戦略ボードゲーム
+            </span>
+            <span class="text-3xl select-none">♔ ♛</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-black text-white group-hover:text-red-300 transition">
+            CHESS 特訓道場（チェス）
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+            初心者向けルール解説＆移動可能マス表示つき。キャスリング・アンパッサン・プロモーション完全対応の8×8本格チェス。
+          </p>
+        </div>
+        <div class="flex items-center justify-between pt-3 border-t border-slate-800/90">
+          <span class="text-xs font-bold text-blue-300">4段階AI • 思考解析 • 棋譜対応</span>
+          <span class="px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600 to-red-600 text-white shadow group-hover:scale-105 transition">
+            チェスをプレイ →
+          </span>
+        </div>
+      </button>
+
+      <!-- コネクトフォーカード -->
+      <button
+        id="launchC4Btn"
+        type="button"
+        class="group text-left bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950/70 hover:to-blue-900/60 border-2 border-blue-500/30 hover:border-blue-400/80 rounded-3xl p-6 shadow-xl hover:shadow-blueGlow transition-all duration-200 cursor-pointer flex flex-col justify-between gap-5"
+      >
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-blue-500/20 text-blue-300 border border-blue-500/40">
+              7×6 四目並べ
+            </span>
+            <span class="text-2xl select-none">🔴 🟡</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-black text-white group-hover:text-blue-300 transition">
+            CONNECT 4 特訓道場（コネクトフォー）
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+            縦・横・斜めに先に4つ並べた方が勝利。中央制圧と二重リーチの攻防を鍛える4段階難易度特訓モード。
+          </p>
+        </div>
+        <div class="flex items-center justify-between pt-3 border-t border-slate-800/90">
+          <span class="text-xs font-bold text-blue-300">4段階AI • 15秒タイマー • 棋譜対応</span>
+          <span class="px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow group-hover:scale-105 transition">
+            コネクトフォーをプレイ →
+          </span>
+        </div>
+      </button>
+    </section>
+
+    <!-- 今後の拡張スロット表示 -->
+    <div class="bg-slate-900/60 border border-dashed border-slate-800 rounded-2xl p-4 text-center text-xs text-slate-400">
+      今後新しいミニゲームを追加する際も、このトップ画面からワンタップで切り替えて遊べます。
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       2. CHESS 特訓道場ビュー
+       ======================================================================= -->
+  <div id="chessAppView" class="hidden max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
     <!-- ヘッダーバー -->
+    <header class="bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950/60 border border-blue-500/25 rounded-2xl p-3.5 sm:p-5 flex flex-col gap-4 shadow-xl">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex flex-col gap-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-back-portal
+              class="px-3 py-1 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600/30 to-red-600/30 hover:from-blue-600/50 hover:to-red-600/50 border border-blue-400/40 text-white transition cursor-pointer"
+            >
+              ← ゲーム選択へ戻る
+            </button>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-wider bg-red-500/15 text-red-400 border border-red-500/30">
+              4段階難易度特訓
+            </span>
+            <span class="text-xs font-semibold text-blue-300/80">8×8 本格チェス • 相手キングを詰ませれば勝利</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white">
+            CHESS 特訓道場 <span id="chessHeaderModeSub" class="text-sm sm:text-base font-bold text-red-400">― 絶対勝てない本気AI搭載 ―</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-300/90">
+            自分の駒をタップ／クリックすると動けるマスが表示されます（<kbd class="px-1.5 py-0.5 text-xs bg-slate-800 border border-slate-700 rounded text-slate-200">Z</kbd> で一手戻す / <kbd class="px-1.5 py-0.5 text-xs bg-slate-800 border border-slate-700 rounded text-slate-200">R</kbd> でリセット）。
+          </p>
+        </div>
+
+        <!-- ルール説明・タイマー・手番設定 -->
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <div class="flex flex-col gap-1">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">初心者ガイド</span>
+            <button
+              id="chessRulesToggleBtn"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold border transition bg-blue-600/25 border-blue-400/50 text-blue-200 hover:bg-blue-600/40 cursor-pointer"
+            >
+              📖 ルール説明：表示中
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">15秒制限時間</span>
+            <button
+              id="chessTimerToggleBtn"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 bg-slate-950/90 border-slate-800 text-slate-300 hover:border-blue-500/50 cursor-pointer"
+            >
+              <span id="chessTimerDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+              <span id="chessTimerLabel">OFF（無制限特訓）</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">手番設定</span>
+            <button
+              id="chessStarterToggleBtn"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold border transition bg-slate-950/90 border-slate-800 text-slate-200 hover:border-blue-500/50 cursor-pointer"
+            >
+              先手（白・あなた）
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 最初に開いているルール説明パネル（折りたたみ可能） -->
+      <div id="chessRulesPanel" class="bg-slate-950/90 border border-blue-500/30 rounded-2xl p-4 text-xs sm:text-sm text-slate-200 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div class="font-black text-blue-300 text-sm">📖 チェスの基本ルール＆駒の動き方ガイド</div>
+          <button
+            id="chessRulesCloseBtn"
+            type="button"
+            class="text-xs font-bold text-slate-400 hover:text-white px-2 py-1 rounded bg-slate-900 border border-slate-800 cursor-pointer"
+          >
+            閉じる ✕
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs leading-relaxed">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1.5">
+            <div class="font-black text-amber-300">1. 勝利条件と基本の流れ</div>
+            <p>• 白（先手）と黒（後手）が交互に1手ずつ駒を動かします。</p>
+            <p>• 相手の <strong class="text-white">キング（♔/♚）</strong> に攻撃を当てることを<strong class="text-red-400">「チェック（王手）」</strong>と呼びます。</p>
+            <p>• チェックをどう動いても防げない状態にすると<strong class="text-emerald-400">「チェックメイト（詰み）」</strong>で勝利です！</p>
+            <p>• キングに王手がかかっていないのに動ける手が全くない場合は<strong class="text-amber-300">「ステイルメイト（引き分け）」</strong>になります。</p>
+          </div>
+
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1">
+            <div class="font-black text-sky-300">2. 全6種類の駒の動かし方</div>
+            <p>• <strong class="text-white">♔ キング：</strong>全方向に1マスずつ（最も大切な駒）。</p>
+            <p>• <strong class="text-white">♕ クイーン：</strong>縦・横・斜めの全方向に何マスでも進める最強の駒。</p>
+            <p>• <strong class="text-white">♖ ルーク：</strong>縦・横に何マスでも進めます。</p>
+            <p>• <strong class="text-white">♗ ビショップ：</strong>斜めに何マスでも進めます。</p>
+            <p>• <strong class="text-white">♘ ナイト：</strong>L字型（縦2＋横1、または横2＋縦1）に飛び越えて移動。</p>
+            <p>• <strong class="text-white">♙ ポーン：</strong>前へ1マス（初期位置からは2マス可）。駒を取るときだけ斜め前1マス。</p>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/70 border border-slate-800/90 rounded-xl px-3 py-2 text-xs text-slate-300 flex flex-wrap gap-x-5 gap-y-1">
+          <span><strong class="text-blue-300">★ キャスリング：</strong>キングとルークが未移動で間に駒がない時、キングを2マス動かすとルークが反対側に飛び越えて守りを固めます。</span>
+          <span><strong class="text-emerald-300">★ プロモーション：</strong>ポーンが一番奥の段に到達すると、クイーン等の好きな駒に昇格できます。</span>
+          <span><strong class="text-amber-300">★ アンパッサン：</strong>相手ポーンが2マス進んだ直後、隣に自分のポーンがあれば斜め後ろに取って通過できます。</span>
+        </div>
+      </div>
+
+      <!-- 4段階難易度セレクター -->
+      <div class="pt-3 border-t border-slate-800/90 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-black tracking-wide text-slate-200">難易度モード選択（4段階）</span>
+          <span id="chessDiffDescText" class="text-xs text-amber-300 font-semibold">
+            反復深化・置換表・アルファベータ枝刈り＋位置評価で手加減一切なし。最も手強い実戦特訓モードです。
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2" role="group" aria-label="チェス4段階難易度選択">
+          <button id="chessDiffEasyBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300">
+            <div class="text-xs font-black">イージー（勝てる練習）</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">駒の動きや基本の詰めを練習</div>
+          </button>
+          <button id="chessDiffNormalBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300">
+            <div class="text-xs font-black">ノーマル（実戦入門）</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">駒得と中央支配を意識する標準AI</div>
+          </button>
+          <button id="chessDiffHardBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300">
+            <div class="text-xs font-black">ハード（ギリギリ勝てる特訓）</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">鋭い戦術とわずかな隙のギリギリ勝負</div>
+          </button>
+          <button id="chessDiffImpossibleBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-gradient-to-r from-red-600 to-rose-700 border-red-400/60 text-white shadow-redGlow">
+            <div class="text-xs font-black">インポッシブル（絶対勝てない本気）</div>
+            <div class="text-[11px] text-red-100/90 mt-0.5">手加減ゼロ・最深部まで全力読み</div>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 15秒タイマーゲージ（有効時のみ表示） -->
+    <div id="chessTimerBarContainer" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-lg">
+      <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+        <span class="text-slate-300">残り時間（時間切れで合法手から自動着手）</span>
+        <span id="chessTimerSecondsText" class="font-mono text-sm text-amber-400">15.0s</span>
+      </div>
+      <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+        <div id="chessTimerProgressBar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-red-500 transition-all duration-100 w-full"></div>
+      </div>
+    </div>
+
+    <!-- メイン対戦エリア -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- 左カラム：対戦カード・8x8チェス盤・操作ボタン -->
+      <section class="lg:col-span-7 flex flex-col gap-3">
+        <!-- 対戦状況カード -->
+        <div class="grid grid-cols-3 items-center gap-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
+          <div id="chessYouCard" class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-red-500/50 transition">
+            <div id="chessYouIcon" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xl chess-piece-white shrink-0">♔</div>
+            <div class="min-w-0">
+              <div id="chessYouLabel" class="text-xs sm:text-sm font-black text-white truncate">あなた（白）</div>
+              <div id="chessYouBadge" class="text-[11px] font-bold text-red-400">あなたの番</div>
+            </div>
+          </div>
+
+          <div class="text-center px-1">
+            <div id="chessTurnCountLabel" class="text-[11px] font-bold text-slate-400">第 1 手</div>
+            <div id="chessStatusHeadline" class="text-xs sm:text-sm font-black text-amber-300 leading-tight mt-0.5">
+              駒を選んで移動
+            </div>
+          </div>
+
+          <div id="chessAiCard" class="flex items-center justify-end gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-slate-800 transition text-right">
+            <div class="min-w-0">
+              <div id="chessAiNameLabel" class="text-xs sm:text-sm font-black text-white truncate">AI（黒・本気）</div>
+              <div id="chessAiBadge" class="text-[11px] font-bold text-slate-500">待機中</div>
+            </div>
+            <div id="chessAiIcon" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-700 border border-slate-600 flex items-center justify-center text-xl chess-piece-black shrink-0">♚</div>
+          </div>
+        </div>
+
+        <!-- 獲得した駒（持ち駒・駒得表示） -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2 text-xs">
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400 font-bold">あなたが取った駒:</span>
+            <span id="chessCapturedByHuman" class="text-base tracking-wider min-h-[22px]">なし</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400 font-bold">AIが取った駒:</span>
+            <span id="chessCapturedByAi" class="text-base tracking-wider min-h-[22px]">なし</span>
+          </div>
+        </div>
+
+        <!-- 8x8 チェスボード筐体 -->
+        <div class="relative bg-gradient-to-br from-blue-900/50 via-slate-900 to-red-950/40 border-2 border-blue-400/35 rounded-3xl p-2.5 sm:p-4 shadow-boardFrame select-none">
+          <div id="chessBoardGrid" class="grid grid-cols-8 aspect-square w-full rounded-2xl overflow-hidden border-2 border-slate-800 shadow-inner">
+            <!-- JSで64マスを生成 -->
+          </div>
+
+          <!-- ポーン昇格（プロモーション）選択モーダル -->
+          <div id="chessPromoOverlay" class="hidden absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm rounded-3xl flex flex-col items-center justify-center p-4">
+            <div class="bg-slate-900 border-2 border-blue-400/60 rounded-2xl p-4 sm:p-5 text-center shadow-2xl max-w-xs w-full">
+              <div class="text-sm font-black text-white mb-1">ポーン昇格（プロモーション）</div>
+              <p class="text-xs text-slate-300 mb-3">昇格させる駒を選んでください</p>
+              <div class="grid grid-cols-4 gap-2">
+                <button type="button" data-promo="q" class="py-3 rounded-xl bg-slate-800 hover:bg-blue-600/40 border border-slate-700 hover:border-blue-400 text-2xl sm:text-3xl transition cursor-pointer" title="クイーン">♕</button>
+                <button type="button" data-promo="r" class="py-3 rounded-xl bg-slate-800 hover:bg-blue-600/40 border border-slate-700 hover:border-blue-400 text-2xl sm:text-3xl transition cursor-pointer" title="ルーク">♖</button>
+                <button type="button" data-promo="b" class="py-3 rounded-xl bg-slate-800 hover:bg-blue-600/40 border border-slate-700 hover:border-blue-400 text-2xl sm:text-3xl transition cursor-pointer" title="ビショップ">♗</button>
+                <button type="button" data-promo="n" class="py-3 rounded-xl bg-slate-800 hover:bg-blue-600/40 border border-slate-700 hover:border-blue-400 text-2xl sm:text-3xl transition cursor-pointer" title="ナイト">♘</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 操作エリア -->
+        <div class="flex flex-col gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2.5 bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
+            <button
+              id="chessResetBtn"
+              type="button"
+              class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white shadow transition cursor-pointer"
+            >
+              ↻ リセット
+            </button>
+
+            <button
+              id="chessEvalVisibilityBtn"
+              type="button"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-950 hover:bg-slate-800 text-amber-300 border border-slate-800 transition cursor-pointer"
+            >
+              思考解析：ON
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2.5 bg-slate-900/85 border border-blue-500/20 rounded-2xl px-3.5 py-2.5">
+            <span class="text-xs text-slate-400 font-semibold">
+              敗因の検証・別の指し手の実験（<kbd class="px-1.5 py-0.5 text-[11px] bg-slate-800 border border-slate-700 rounded text-slate-200">Z</kbd> キー）
+            </span>
+            <button
+              id="chessUndoBtn"
+              type="button"
+              class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600/20 hover:bg-blue-600/35 disabled:opacity-40 disabled:pointer-events-none text-blue-200 border border-blue-400/30 transition cursor-pointer"
+            >
+              ↩ 一手戻す
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右カラム：戦績・思考解析・棋譜ログ -->
+      <aside class="lg:col-span-5 flex flex-col gap-4">
+        <!-- 特訓戦績 -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-black text-white tracking-wide">チェス特訓戦績</h2>
+            <button id="chessResetStatsBtn" type="button" class="text-[11px] font-bold text-slate-400 hover:text-red-400 transition cursor-pointer">
+              戦績リセット
+            </button>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+              <div id="chessStatGames" class="text-lg sm:text-xl font-black text-white">0</div>
+              <div class="text-[11px] font-bold text-slate-400">対局数</div>
+            </div>
+            <div class="bg-slate-950 border border-emerald-500/20 rounded-xl p-2.5">
+              <div id="chessStatWins" class="text-lg sm:text-xl font-black text-emerald-400">0</div>
+              <div class="text-[11px] font-bold text-slate-400">勝利</div>
+            </div>
+            <div class="bg-slate-950 border border-red-500/20 rounded-xl p-2.5">
+              <div id="chessStatLosses" class="text-lg sm:text-xl font-black text-red-400">0</div>
+              <div class="text-[11px] font-bold text-slate-400">敗北</div>
+            </div>
+            <div class="bg-slate-950 border border-amber-500/20 rounded-xl p-2.5">
+              <div id="chessStatDraws" class="text-lg sm:text-xl font-black text-amber-300">0</div>
+              <div class="text-[11px] font-bold text-slate-400">引分</div>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+            <span class="text-slate-400 font-semibold">現在の連勝 / 連敗</span>
+            <span id="chessStreakBadge" class="px-2.5 py-0.5 rounded-full font-extrabold bg-slate-800 text-slate-300">
+              記録なし
+            </span>
+          </div>
+        </div>
+
+        <!-- 思考解析パネル -->
+        <div id="chessAiInsightPanel" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span id="chessAiPulse" class="w-2.5 h-2.5 rounded-full bg-amber-400 opacity-40"></span>
+              <h2 class="text-sm font-black text-white tracking-wide">AI 思考解析</h2>
+            </div>
+            <span id="chessAiDepthBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-sky-400">
+              探索深度 --
+            </span>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800/90 rounded-xl px-3 py-2">
+              <span class="text-slate-400 font-semibold">状態</span>
+              <span id="chessAiStateText" class="font-bold text-slate-200">あなたの着手待ち</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800/90 rounded-xl px-3 py-2">
+              <span class="text-slate-400 font-semibold">直近のAI着手</span>
+              <span id="chessAiLastMoveText" class="font-mono font-extrabold text-amber-400">未着手</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800/90 rounded-xl px-3 py-2">
+              <span class="text-slate-400 font-semibold">AI視点の評価値</span>
+              <span id="chessAiEvalScoreText" class="font-mono font-extrabold text-sky-300">0 (互角)</span>
+            </div>
+            <div class="bg-slate-950/90 border border-slate-800/90 rounded-xl p-3">
+              <div class="text-[11px] font-bold text-slate-400 mb-1">AIの狙い・読み筋</div>
+              <p id="chessAiReasoningText" class="text-slate-200 leading-relaxed">
+                中央4マス（d4・e4・d5・e5）の支配と駒の展開、キングの安全度を総合評価して指し手を選びます。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 着手ログ（棋譜） -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-black text-white tracking-wide">着手ログ（棋譜）</h2>
+            <span id="chessMoveHistoryCount" class="text-[11px] font-mono text-slate-400">0 手</span>
+          </div>
+          <div id="chessMoveHistoryList" class="max-h-44 overflow-y-auto space-y-1.5 pr-1 text-xs">
+            <div class="text-slate-500 text-center py-4">まだ手が指されていません</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- =======================================================================
+       3. CONNECT 4 特訓道場ビュー（既存ソースを統合）
+       ======================================================================= -->
+  <div id="c4AppView" class="hidden max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
     <header class="bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950/60 border border-blue-500/20 rounded-2xl p-3.5 sm:p-5 flex flex-col gap-4 shadow-xl">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div class="flex flex-col gap-1">
+        <div class="flex flex-col gap-1.5">
           <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-back-portal
+              class="px-3 py-1 rounded-xl text-xs font-black bg-gradient-to-r from-blue-600/30 to-red-600/30 hover:from-blue-600/50 hover:to-red-600/50 border border-blue-400/40 text-white transition cursor-pointer"
+            >
+              ← ゲーム選択へ戻る
+            </button>
             <span id="headerBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-extrabold tracking-wider bg-red-500/15 text-red-400 border border-red-500/30">
               4段階難易度特訓
             </span>
@@ -110,15 +522,12 @@
           </p>
         </div>
 
-        <!-- タイマー・手番設定 -->
         <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          <!-- 15秒タイマー切替 -->
           <div class="flex flex-col gap-1">
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">15秒制限時間</span>
             <button
               id="timerToggleBtn"
               type="button"
-              title="1手15秒の制限時間タイマーを切り替えます"
               class="px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 bg-slate-950/90 border-slate-800 text-slate-300 hover:border-blue-500/50 cursor-pointer"
             >
               <span id="timerStatusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
@@ -126,13 +535,11 @@
             </button>
           </div>
 
-          <!-- 先攻/後攻切替 -->
           <div class="flex flex-col gap-1">
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">手番設定</span>
             <button
               id="starterToggleBtn"
               type="button"
-              title="あなたの先攻（赤）とAIの先攻（黄）を切り替えてリセットします"
               class="px-3.5 py-2 rounded-xl text-xs font-bold border transition bg-slate-950/90 border-slate-800 text-slate-200 hover:border-blue-500/50 cursor-pointer"
             >
               先攻（赤）
@@ -141,7 +548,6 @@
         </div>
       </div>
 
-      <!-- 4段階難易度セレクター -->
       <div class="pt-3 border-t border-slate-800/90 flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-black tracking-wide text-slate-200">難易度モード選択（4段階）</span>
@@ -151,42 +557,19 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2" role="group" aria-label="4段階難易度選択">
-          <button
-            id="diffEasyBtn"
-            type="button"
-            title="浅い読みと少し緩い手を含む練習モード。基本の4目並べやブロックを練習できます"
-            class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300 hover:border-emerald-500/50"
-          >
+          <button id="diffEasyBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300">
             <div class="text-xs font-black">イージー（勝てる練習）</div>
             <div class="text-[11px] text-slate-400 mt-0.5">基本練習・勝ち筋づくり向け</div>
           </button>
-
-          <button
-            id="diffNormalBtn"
-            type="button"
-            title="中程度の読みで基本の脅威を塞ぎつつ、わずかな隙も残す標準モード"
-            class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300 hover:border-sky-500/50"
-          >
+          <button id="diffNormalBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300">
             <div class="text-xs font-black">ノーマル（実戦入門）</div>
             <div class="text-[11px] text-slate-400 mt-0.5">標準的な強さ・実戦感覚を養成</div>
           </button>
-
-          <button
-            id="diffHardBtn"
-            type="button"
-            title="読み合いと圧力をかけつつもわずかな隙や盲点があり、全力集中すればギリギリ勝てる特訓モード"
-            class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300 hover:border-amber-500/50"
-          >
+          <button id="diffHardBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300">
             <div class="text-xs font-black">ハード（ギリギリ勝てる特訓）</div>
             <div class="text-[11px] text-slate-400 mt-0.5">全力集中と罠でギリギリ勝利を狙う特訓</div>
           </button>
-
-          <button
-            id="diffImpossibleBtn"
-            type="button"
-            title="手加減一切なし。反復深化・置換表・アルファベータ枝刈りで絶対に勝たせない最恐モード"
-            class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-gradient-to-r from-red-600 to-rose-700 border-red-400/60 text-white shadow-redGlow"
-          >
+          <button id="diffImpossibleBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-gradient-to-r from-red-600 to-rose-700 border-red-400/60 text-white shadow-redGlow">
             <div class="text-xs font-black">インポッシブル（絶対勝てない本気）</div>
             <div class="text-[11px] text-red-100/90 mt-0.5">手加減ゼロ・最深部まで全力読み</div>
           </button>
@@ -194,7 +577,6 @@
       </div>
     </header>
 
-    <!-- 15秒タイマーゲージ（有効時のみ表示） -->
     <div id="timerBarContainer" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-lg">
       <div class="flex items-center justify-between text-xs font-bold mb-1.5">
         <span class="text-slate-300">残り時間（時間切れでランダム投下）</span>
@@ -205,14 +587,9 @@
       </div>
     </div>
 
-    <!-- メイン対戦エリア -->
     <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-
-      <!-- 左カラム：対戦状況・7x6ボード・操作エリア -->
       <section class="lg:col-span-7 flex flex-col gap-3">
-        <!-- 対戦カード（あなた vs AI） -->
         <div class="grid grid-cols-3 items-center gap-2 bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
-          <!-- あなた -->
           <div id="youCard" class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-red-500/50 transition">
             <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full disc-red shrink-0"></div>
             <div class="min-w-0">
@@ -221,7 +598,6 @@
             </div>
           </div>
 
-          <!-- 中央ステータス -->
           <div class="text-center px-1">
             <div id="turnCountLabel" class="text-[11px] font-bold text-slate-400">第 1 手</div>
             <div id="statusHeadline" class="text-xs sm:text-sm font-black text-amber-300 leading-tight mt-0.5">
@@ -229,7 +605,6 @@
             </div>
           </div>
 
-          <!-- AI -->
           <div id="aiCard" class="flex items-center justify-end gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-slate-800 transition text-right">
             <div class="min-w-0">
               <div id="aiNameLabel" class="text-xs sm:text-sm font-black text-white truncate">AI（黄・本気）</div>
@@ -239,7 +614,6 @@
           </div>
         </div>
 
-        <!-- 投下プレビューインジケーター（7列） -->
         <div id="hoverPreviewRow" class="grid grid-cols-7 gap-1.5 sm:gap-2.5 px-3 sm:px-4 h-9 sm:h-11 items-center" aria-hidden="true">
           <div class="flex justify-center"><div class="w-7 h-7 sm:w-9 sm:h-9 rounded-full disc-red opacity-0 transition-opacity duration-150"></div></div>
           <div class="flex justify-center"><div class="w-7 h-7 sm:w-9 sm:h-9 rounded-full disc-red opacity-0 transition-opacity duration-150"></div></div>
@@ -250,20 +624,11 @@
           <div class="flex justify-center"><div class="w-7 h-7 sm:w-9 sm:h-9 rounded-full disc-red opacity-0 transition-opacity duration-150"></div></div>
         </div>
 
-        <!-- Connect 4 ボード本体（決着後も4目並べラインが一切隠れないようオーバーレイなし） -->
         <div class="relative connect4-cabinet rounded-3xl p-3 sm:p-4 shadow-boardFrame select-none">
-          <!-- 7列クリック判定オーバーレイ -->
-          <div id="columnClickLayer" class="absolute inset-3 sm:inset-4 z-30 grid grid-cols-7 gap-1.5 sm:gap-2.5">
-            <!-- JSで列ボタンを生成 -->
-          </div>
-
-          <!-- 6行 x 7列 スロットグリッド -->
-          <div id="boardGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2.5 relative z-10">
-            <!-- JSで42マスを生成 -->
-          </div>
+          <div id="columnClickLayer" class="absolute inset-3 sm:inset-4 z-30 grid grid-cols-7 gap-1.5 sm:gap-2.5"></div>
+          <div id="boardGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2.5 relative z-10"></div>
         </div>
 
-        <!-- 列番号ガイド（1〜7） -->
         <div class="grid grid-cols-7 gap-1.5 sm:gap-2.5 px-3 sm:px-4 text-center">
           <span class="text-xs font-mono font-bold text-slate-500">1</span>
           <span class="text-xs font-mono font-bold text-slate-500">2</span>
@@ -274,61 +639,32 @@
           <span class="text-xs font-mono font-bold text-slate-500">7</span>
         </div>
 
-        <!-- 操作エリア -->
         <div class="flex flex-col gap-2.5">
-          <!-- コントロールバー：リセット＆思考解析切替 -->
           <div class="flex flex-wrap items-center justify-between gap-2.5 bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
-            <div class="flex items-center gap-2">
-              <button
-                id="resetBtn"
-                type="button"
-                title="盤面をリセットして新しい対局を始めます（Rキー）"
-                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white shadow transition cursor-pointer"
-              >
-                ↻ リセット
-              </button>
-            </div>
-
-            <button
-              id="evalVisibilityBtn"
-              type="button"
-              title="AIの思考解析（評価値・狙い・探索深度）の表示を切り替えます"
-              class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-950 hover:bg-slate-800 text-amber-300 border border-slate-800 transition cursor-pointer"
-            >
+            <button id="resetBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white shadow transition cursor-pointer">
+              ↻ リセット
+            </button>
+            <button id="evalVisibilityBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-950 hover:bg-slate-800 text-amber-300 border border-slate-800 transition cursor-pointer">
               思考解析：ON
             </button>
           </div>
 
-          <!-- 操作エリア最下部：一手戻すボタン（決着後の盤面確認・敗因検証用） -->
           <div class="flex flex-wrap items-center justify-between gap-2.5 bg-slate-900/85 border border-blue-500/20 rounded-2xl px-3.5 py-2.5">
             <span class="text-xs text-slate-400 font-semibold">
-              どう負けたかの確認・分岐検証（<kbd class="px-1.5 py-0.5 text-[11px] bg-slate-800 border border-slate-700 rounded text-slate-200">Z</kbd> キーでも操作可能）
+              どう負けたかの確認・分岐検証（<kbd class="px-1.5 py-0.5 text-[11px] bg-slate-800 border border-slate-700 rounded text-slate-200">Z</kbd> キー）
             </span>
-            <button
-              id="undoBtn"
-              type="button"
-              title="直前の自分の手番まで戻して敗因や分岐点を検証します（Zキー）"
-              class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600/20 hover:bg-blue-600/35 disabled:opacity-40 disabled:pointer-events-none text-blue-200 border border-blue-400/30 transition cursor-pointer"
-            >
+            <button id="undoBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600/20 hover:bg-blue-600/35 disabled:opacity-40 disabled:pointer-events-none text-blue-200 border border-blue-400/30 transition cursor-pointer">
               ↩ 一手戻す
             </button>
           </div>
         </div>
       </section>
 
-      <!-- 右カラム：戦績・思考解析・着手ログ -->
       <aside class="lg:col-span-5 flex flex-col gap-4">
-
-        <!-- 戦績＆連勝トラッカー -->
         <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-sm font-black text-white tracking-wide">特訓戦績</h2>
-            <button
-              id="resetStatsBtn"
-              type="button"
-              title="保存されている戦績データをリセットします"
-              class="text-[11px] font-bold text-slate-400 hover:text-red-400 transition cursor-pointer"
-            >
+            <button id="resetStatsBtn" type="button" class="text-[11px] font-bold text-slate-400 hover:text-red-400 transition cursor-pointer">
               戦績リセット
             </button>
           </div>
@@ -360,7 +696,6 @@
           </div>
         </div>
 
-        <!-- AI 思考解析パネル -->
         <div id="aiInsightPanel" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
           <div class="flex items-center justify-between mb-3">
             <div class="flex items-center gap-2">
@@ -377,17 +712,14 @@
               <span class="text-slate-400 font-semibold">状態</span>
               <span id="aiStateText" class="font-bold text-slate-200">あなたの着手待ち</span>
             </div>
-
             <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800/90 rounded-xl px-3 py-2">
               <span class="text-slate-400 font-semibold">直近のAI選択列</span>
               <span id="aiLastMoveText" class="font-mono font-extrabold text-amber-400">未着手</span>
             </div>
-
             <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800/90 rounded-xl px-3 py-2">
               <span class="text-slate-400 font-semibold">AI視点の評価値</span>
               <span id="aiEvalScoreText" class="font-mono font-extrabold text-sky-300">0 (互角)</span>
             </div>
-
             <div class="bg-slate-950/90 border border-slate-800/90 rounded-xl p-3">
               <div class="text-[11px] font-bold text-slate-400 mb-1">AIの狙い・読み筋</div>
               <p id="aiReasoningText" class="text-slate-200 leading-relaxed">
@@ -397,7 +729,6 @@
           </div>
         </div>
 
-        <!-- 対局履歴（棋譜ログ） -->
         <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
           <div class="flex items-center justify-between mb-2.5">
             <h2 class="text-sm font-black text-white tracking-wide">着手ログ（棋譜）</h2>
@@ -407,15 +738,6 @@
             <div class="text-slate-500 text-center py-4">まだ手が指されていません</div>
           </div>
         </div>
-
-        <!-- 特訓のポイント -->
-        <div class="bg-slate-900/70 border border-slate-800/90 rounded-2xl p-4 text-xs text-slate-400 space-y-1.5">
-          <div class="font-black text-slate-200 text-xs">ステップアップ特訓の進め方</div>
-          <p>• <strong class="text-emerald-300">イージー／ノーマル：</strong>4つ並べる形や、相手の3連リーチを止める感覚を身につけましょう。</p>
-          <p>• <strong class="text-amber-300">ハード：</strong>油断すると押し切られますが、先読みと二重リーチ（罠）を丁寧に作ればギリギリ勝てます。</p>
-          <p>• <strong class="text-red-400">インポッシブル：</strong>手加減なしの最深読みAI。負けた直後に下の「一手戻す」を押すと敗因を確認できます。</p>
-        </div>
-
       </aside>
     </main>
   </div>
@@ -423,1338 +745,2252 @@
   <script>
     /**
      * =========================================================================
-     * CONNECT 4 特訓道場 — 4段階難易度＆絶対勝てない本気AI
-     * 7列 x 6行 4目並べ Webアプリケーション
+     * 画面ルーター（ゲーム選択ハブ ⇔ 各ミニゲーム）
      * =========================================================================
      */
+    const AppRouter = {
+      activeApp: 'portal', // 'portal' | 'chess' | 'c4'
 
-    const ROWS = 6;
-    const COLS = 7;
-    const EMPTY = 0;
-    const HUMAN = 1; // 赤（あなた）
-    const AI = 2;    // 黄（AI）
+      switchTo(target) {
+        this.activeApp = target;
+        document.getElementById('portalView').classList.toggle('hidden', target !== 'portal');
+        document.getElementById('chessAppView').classList.toggle('hidden', target !== 'chess');
+        document.getElementById('c4AppView').classList.toggle('hidden', target !== 'c4');
 
-    const WIN_SCORE = 100000000;
-    const TT_EXACT = 0;
-    const TT_LOWERBOUND = 1;
-    const TT_UPPERBOUND = 2;
+        // 他ゲームのタイマーを安全停止
+        if (target !== 'chess' && window.ChessDojo) {
+          window.ChessDojo.pauseBackgroundTimers();
+        }
+        if (target !== 'c4' && window.C4Dojo) {
+          window.C4Dojo.pauseBackgroundTimers();
+        }
+        if (target === 'chess' && window.ChessDojo) {
+          window.ChessDojo.onEnter();
+        }
+        if (target === 'c4' && window.C4Dojo) {
+          window.C4Dojo.onEnter();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
 
-    // 中央列優先の探索順
-    const MOVE_ORDER = [3, 2, 4, 1, 5, 0, 6];
-
-    // 4段階難易度の詳細パラメータ定義
-    const DIFFICULTY_CONFIG = {
+    /**
+     * =========================================================================
+     * 4段階難易度 共通設定
+     * =========================================================================
+     */
+    const SHARED_DIFFICULTIES = {
       easy: {
         label: 'イージー（勝てる練習）',
-        shortAiName: 'AI（黄・イージー）',
+        shortTag: 'イージー',
         subTitle: '― 勝てる練習モード ―',
-        description: '浅い読みと少し緩い手を含む練習モード。基本の4目並べやリーチ防御を落ち着いて練習できます。',
-        maxDepth: 2,
-        timeBudgetMs: 120,
-        blunderChance: 0.45, // 少し甘めの手を打つ確率
-        blockImmediateChance: 0.78, // 即時リーチをうっかり見逃すことも少しある
-        evalNoise: 45,
-        useIterativeDeepening: false,
+        c4Desc: '浅い読みと少し緩い手を含む練習モード。基本の4目並べやリーチ防御を落ち着いて練習できます。',
+        chessDesc: '駒の動かし方や基本的な取り合いを練習できる入門モード。少し甘めの手も指します。',
       },
       normal: {
         label: 'ノーマル（実戦入門）',
-        shortAiName: 'AI（黄・ノーマル）',
+        shortTag: 'ノーマル',
         subTitle: '― 実戦入門モード ―',
-        description: '中程度の読みで基本の脅威を塞ぎつつ、わずかな隙も残す標準的な強さです。',
-        maxDepth: 4,
-        timeBudgetMs: 250,
-        blunderChance: 0.16,
-        blockImmediateChance: 0.96,
-        evalNoise: 18,
-        useIterativeDeepening: false,
+        c4Desc: '中程度の読みで基本の脅威を塞ぎつつ、わずかな隙も残す標準的な強さです。',
+        chessDesc: '駒の損得と中央支配を意識して指す標準モード。基本的な戦術の練習に最適です。',
       },
       hard: {
         label: 'ハード（ギリギリ勝てる特訓）',
-        shortAiName: 'AI（黄・ハード）',
+        shortTag: 'ハード',
         subTitle: '― ギリギリ勝てる特訓モード ―',
-        description: '先読みと圧力で攻めてきますが、わずかな盲点や評価の揺らぎがあり、全力集中と罠でギリギリ勝てます。',
-        maxDepth: 4,
-        timeBudgetMs: 360,
-        blunderChance: 0.08, // たまにわずかな隙を見せる
-        blockImmediateChance: 1.0, // 即時リーチはしっかり止める
-        evalNoise: 32, // 二重脅威や深い罠を見落としやすい評価ブレ
-        useIterativeDeepening: false,
+        c4Desc: '先読みと圧力で攻めてきますが、わずかな盲点や評価の揺らぎがあり、全力集中と罠でギリギリ勝てます。',
+        chessDesc: '鋭い駒組みと攻撃を仕掛けつつわずかな隙を残す特訓モード。集中すればギリギリ勝てます。',
       },
       impossible: {
         label: 'インポッシブル（絶対勝てない本気）',
-        shortAiName: 'AI（黄・本気）',
+        shortTag: '本気',
         subTitle: '― 絶対勝てない本気AI搭載 ―',
-        description: '反復深化・置換表・アルファベータ枝刈りで手加減一切なし。最も手強い実戦特訓モードです。',
-        maxDepth: 8,
-        timeBudgetMs: 1350,
-        blunderChance: 0.0,
-        blockImmediateChance: 1.0,
-        evalNoise: 0,
-        useIterativeDeepening: true,
+        c4Desc: '反復深化・置換表・アルファベータ枝刈りで手加減一切なし。最も手強い実戦特訓モードです。',
+        chessDesc: '反復深化・置換表・アルファベータ枝刈り＋位置評価で手加減一切なし。最深部まで全力で読みます。',
       },
     };
 
-    const state = {
-      board: createEmptyBoard(),
-      currentTurn: HUMAN,
-      humanStarts: true,
-      difficulty: 'impossible', // 'easy' | 'normal' | 'hard' | 'impossible'
-      gameOver: false,
-      winner: null, // null | HUMAN | AI | 'DRAW'
-      winningCells: [], // [{r, c}, ...]
-      lastMove: null, // {r, c, player}
-      history: [], // 盤面スナップショット配列
-      moveLog: [], // 着手ログ配列
-      isAiThinking: false,
-      showEval: true,
-      timerEnabled: false,
-      timeLeft: 15.0,
-      timerId: null,
-      aiTimeoutId: null,
-      lastAiInsight: {
-        col: null,
-        score: 0,
-        depth: 0,
-        nodes: 0,
-        reasoning: '中央列（4列目）を軸に、縦・横・斜めの同時脅威（ダブルスレット）と相手のリーチ阻止を計算します。'
-      },
-      stats: loadStats()
-    };
-
-    let transpositionTable = new Map();
-
-    const dom = {
-      headerBadge: document.getElementById('headerBadge'),
-      headerModeSub: document.getElementById('headerModeSub'),
-      difficultyDescText: document.getElementById('difficultyDescText'),
-      diffEasyBtn: document.getElementById('diffEasyBtn'),
-      diffNormalBtn: document.getElementById('diffNormalBtn'),
-      diffHardBtn: document.getElementById('diffHardBtn'),
-      diffImpossibleBtn: document.getElementById('diffImpossibleBtn'),
-      aiNameLabel: document.getElementById('aiNameLabel'),
-      boardGrid: document.getElementById('boardGrid'),
-      columnClickLayer: document.getElementById('columnClickLayer'),
-      hoverPreviewRow: document.getElementById('hoverPreviewRow'),
-      turnCountLabel: document.getElementById('turnCountLabel'),
-      statusHeadline: document.getElementById('statusHeadline'),
-      youCard: document.getElementById('youCard'),
-      aiCard: document.getElementById('aiCard'),
-      youTurnBadge: document.getElementById('youTurnBadge'),
-      aiTurnBadge: document.getElementById('aiTurnBadge'),
-      undoBtn: document.getElementById('undoBtn'),
-      resetBtn: document.getElementById('resetBtn'),
-      timerToggleBtn: document.getElementById('timerToggleBtn'),
-      timerStatusDot: document.getElementById('timerStatusDot'),
-      timerToggleLabel: document.getElementById('timerToggleLabel'),
-      timerBarContainer: document.getElementById('timerBarContainer'),
-      timerSecondsText: document.getElementById('timerSecondsText'),
-      timerProgressBar: document.getElementById('timerProgressBar'),
-      starterToggleBtn: document.getElementById('starterToggleBtn'),
-      evalVisibilityBtn: document.getElementById('evalVisibilityBtn'),
-      aiInsightPanel: document.getElementById('aiInsightPanel'),
-      aiThinkingPulse: document.getElementById('aiThinkingPulse'),
-      aiDepthBadge: document.getElementById('aiDepthBadge'),
-      aiStateText: document.getElementById('aiStateText'),
-      aiLastMoveText: document.getElementById('aiLastMoveText'),
-      aiEvalScoreText: document.getElementById('aiEvalScoreText'),
-      aiReasoningText: document.getElementById('aiReasoningText'),
-      moveHistoryList: document.getElementById('moveHistoryList'),
-      moveHistoryCount: document.getElementById('moveHistoryCount'),
-      statGames: document.getElementById('statGames'),
-      statWins: document.getElementById('statWins'),
-      statLosses: document.getElementById('statLosses'),
-      statDraws: document.getElementById('statDraws'),
-      streakBadge: document.getElementById('streakBadge'),
-      resetStatsBtn: document.getElementById('resetStatsBtn'),
-    };
-
     /**
-     * 空の 6x7 盤面を生成する
+     * =========================================================================
+     * CHESS 特訓道場 モジュール（8x8 本格チェス + 4段階難易度AI）
+     * =========================================================================
      */
-    function createEmptyBoard() {
-      return Array.from({ length: ROWS }, () => Array(COLS).fill(EMPTY));
-    }
+    window.ChessDojo = (() => {
+      const WHITE = 'w';
+      const BLACK = 'b';
+      const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+      const UNICODE_PIECES = {
+        w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
+        b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' },
+      };
+      const PIECE_JP_NAMES = {
+        k: 'キング', q: 'クイーン', r: 'ルーク', b: 'ビショップ', n: 'ナイト', p: 'ポーン'
+      };
+      const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
-    /**
-     * 盤面のディープコピーを作成
-     */
-    function cloneBoard(board) {
-      return board.map(row => row.slice());
-    }
+      // 駒の位置評価テーブル（白視点：row 0 が 8段目、row 7 が 1段目）
+      const PST = {
+        p: [
+          [ 0,  0,  0,  0,  0,  0,  0,  0],
+          [50, 50, 50, 50, 50, 50, 50, 50],
+          [10, 10, 20, 30, 30, 20, 10, 10],
+          [ 5,  5, 10, 27, 27, 10,  5,  5],
+          [ 0,  0,  0, 24, 24,  0,  0,  0],
+          [ 5, -5,-10,  0,  0,-10, -5,  5],
+          [ 5, 10, 10,-22,-22, 10, 10,  5],
+          [ 0,  0,  0,  0,  0,  0,  0,  0]
+        ],
+        n: [
+          [-50,-40,-30,-30,-30,-30,-40,-50],
+          [-40,-20,  0,  0,  0,  0,-20,-40],
+          [-30,  0, 12, 16, 16, 12,  0,-30],
+          [-30,  5, 16, 22, 22, 16,  5,-30],
+          [-30,  0, 16, 22, 22, 16,  0,-30],
+          [-30,  5, 12, 16, 16, 12,  5,-30],
+          [-40,-20,  0,  5,  5,  0,-20,-40],
+          [-50,-40,-30,-30,-30,-30,-40,-50]
+        ],
+        b: [
+          [-20,-10,-10,-10,-10,-10,-10,-20],
+          [-10,  0,  0,  0,  0,  0,  0,-10],
+          [-10,  0,  8, 12, 12,  8,  0,-10],
+          [-10,  5,  5, 12, 12,  5,  5,-10],
+          [-10,  0, 10, 12, 12, 10,  0,-10],
+          [-10, 10, 10, 10, 10, 10, 10,-10],
+          [-10,  5,  0,  0,  0,  0,  5,-10],
+          [-20,-10,-10,-10,-10,-10,-10,-20]
+        ],
+        r: [
+          [  0,  0,  0,  0,  0,  0,  0,  0],
+          [  5, 12, 12, 12, 12, 12, 12,  5],
+          [ -5,  0,  0,  0,  0,  0,  0, -5],
+          [ -5,  0,  0,  0,  0,  0,  0, -5],
+          [ -5,  0,  0,  0,  0,  0,  0, -5],
+          [ -5,  0,  0,  0,  0,  0,  0, -5],
+          [ -5,  0,  0,  0,  0,  0,  0, -5],
+          [  0,  0,  0,  6,  6,  0,  0,  0]
+        ],
+        q: [
+          [-20,-10,-10, -5, -5,-10,-10,-20],
+          [-10,  0,  0,  0,  0,  0,  0,-10],
+          [-10,  0,  6,  6,  6,  6,  0,-10],
+          [ -5,  0,  6,  6,  6,  6,  0, -5],
+          [  0,  0,  6,  6,  6,  6,  0, -5],
+          [-10,  6,  6,  6,  6,  6,  0,-10],
+          [-10,  0,  6,  0,  0,  0,  0,-10],
+          [-20,-10,-10, -5, -5,-10,-10,-20]
+        ],
+        k: [
+          [-30,-40,-40,-50,-50,-40,-40,-30],
+          [-30,-40,-40,-50,-50,-40,-40,-30],
+          [-30,-40,-40,-50,-50,-40,-40,-30],
+          [-30,-40,-40,-50,-50,-40,-40,-30],
+          [-20,-30,-30,-40,-40,-30,-30,-20],
+          [-10,-20,-20,-20,-20,-20,-20,-10],
+          [ 20, 20,  0,  0,  0,  0, 20, 20],
+          [ 20, 32, 12,  0,  0, 12, 32, 20]
+        ]
+      };
 
-    /**
-     * ローカルストレージから戦績を読み込み
-     */
-    function loadStats() {
-      try {
-        const raw = localStorage.getItem('connect4_dojo_4diff_stats_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          return {
-            games: Number(parsed.games) || 0,
-            wins: Number(parsed.wins) || 0,
-            losses: Number(parsed.losses) || 0,
-            draws: Number(parsed.draws) || 0,
-            streak: Number(parsed.streak) || 0,
-          };
+      const CHESS_DIFF_PARAMS = {
+        easy:       { maxDepth: 1, timeBudgetMs: 120, blunderChance: 0.42, evalNoise: 95,  iterative: false },
+        normal:     { maxDepth: 2, timeBudgetMs: 280, blunderChance: 0.14, evalNoise: 35,  iterative: false },
+        hard:       { maxDepth: 3, timeBudgetMs: 480, blunderChance: 0.06, evalNoise: 28,  iterative: false },
+        impossible: { maxDepth: 4, timeBudgetMs: 1350, blunderChance: 0.0, evalNoise: 0,   iterative: true  },
+      };
+
+      const state = {
+        board: [],
+        turn: WHITE,
+        humanColor: WHITE,
+        difficulty: 'impossible',
+        castling: { wK: true, wQ: true, bK: true, bQ: true },
+        enPassant: null, // { r, c } or null
+        selected: null, // { r, c } or null
+        legalMovesForSelected: [],
+        lastMove: null, // { fromR, fromC, toR, toC }
+        pendingPromotion: null, // { move }
+        gameOver: false,
+        resultType: null, // 'WIN' | 'LOSS' | 'DRAW'
+        resultReason: '',
+        inCheckColor: null,
+        isAiThinking: false,
+        showEval: true,
+        showRules: true,
+        timerEnabled: false,
+        timeLeft: 15.0,
+        timerId: null,
+        aiTimeoutId: null,
+        history: [],
+        moveLog: [],
+        capturedByHuman: [],
+        capturedByAi: [],
+        lastAiInsight: {
+          moveLabel: null,
+          score: 0,
+          depth: 0,
+          reasoning: '中央4マス（d4・e4・d5・e5）の支配と駒の展開、キングの安全度を総合評価して指し手を選びます。'
+        },
+        stats: loadStats(),
+      };
+
+      let tt = new Map();
+
+      const dom = {
+        headerModeSub: document.getElementById('chessHeaderModeSub'),
+        diffDescText: document.getElementById('chessDiffDescText'),
+        diffEasyBtn: document.getElementById('chessDiffEasyBtn'),
+        diffNormalBtn: document.getElementById('chessDiffNormalBtn'),
+        diffHardBtn: document.getElementById('chessDiffHardBtn'),
+        diffImpossibleBtn: document.getElementById('chessDiffImpossibleBtn'),
+        rulesToggleBtn: document.getElementById('chessRulesToggleBtn'),
+        rulesCloseBtn: document.getElementById('chessRulesCloseBtn'),
+        rulesPanel: document.getElementById('chessRulesPanel'),
+        timerToggleBtn: document.getElementById('chessTimerToggleBtn'),
+        timerDot: document.getElementById('chessTimerDot'),
+        timerLabel: document.getElementById('chessTimerLabel'),
+        timerBarContainer: document.getElementById('chessTimerBarContainer'),
+        timerSecondsText: document.getElementById('chessTimerSecondsText'),
+        timerProgressBar: document.getElementById('chessTimerProgressBar'),
+        starterToggleBtn: document.getElementById('chessStarterToggleBtn'),
+        youCard: document.getElementById('chessYouCard'),
+        youIcon: document.getElementById('chessYouIcon'),
+        youLabel: document.getElementById('chessYouLabel'),
+        youBadge: document.getElementById('chessYouBadge'),
+        aiCard: document.getElementById('chessAiCard'),
+        aiIcon: document.getElementById('chessAiIcon'),
+        aiNameLabel: document.getElementById('chessAiNameLabel'),
+        aiBadge: document.getElementById('chessAiBadge'),
+        turnCountLabel: document.getElementById('chessTurnCountLabel'),
+        statusHeadline: document.getElementById('chessStatusHeadline'),
+        capturedByHuman: document.getElementById('chessCapturedByHuman'),
+        capturedByAi: document.getElementById('chessCapturedByAi'),
+        boardGrid: document.getElementById('chessBoardGrid'),
+        promoOverlay: document.getElementById('chessPromoOverlay'),
+        resetBtn: document.getElementById('chessResetBtn'),
+        undoBtn: document.getElementById('chessUndoBtn'),
+        evalVisibilityBtn: document.getElementById('chessEvalVisibilityBtn'),
+        aiInsightPanel: document.getElementById('chessAiInsightPanel'),
+        aiPulse: document.getElementById('chessAiPulse'),
+        aiDepthBadge: document.getElementById('chessAiDepthBadge'),
+        aiStateText: document.getElementById('chessAiStateText'),
+        aiLastMoveText: document.getElementById('chessAiLastMoveText'),
+        aiEvalScoreText: document.getElementById('chessAiEvalScoreText'),
+        aiReasoningText: document.getElementById('chessAiReasoningText'),
+        moveHistoryCount: document.getElementById('chessMoveHistoryCount'),
+        moveHistoryList: document.getElementById('chessMoveHistoryList'),
+        statGames: document.getElementById('chessStatGames'),
+        statWins: document.getElementById('chessStatWins'),
+        statLosses: document.getElementById('chessStatLosses'),
+        statDraws: document.getElementById('chessStatDraws'),
+        streakBadge: document.getElementById('chessStreakBadge'),
+        resetStatsBtn: document.getElementById('chessResetStatsBtn'),
+      };
+
+      function loadStats() {
+        try {
+          const raw = localStorage.getItem('chess_dojo_4diff_stats_v1');
+          if (raw) {
+            const p = JSON.parse(raw);
+            return {
+              games: Number(p.games) || 0,
+              wins: Number(p.wins) || 0,
+              losses: Number(p.losses) || 0,
+              draws: Number(p.draws) || 0,
+              streak: Number(p.streak) || 0,
+            };
+          }
+        } catch (e) {}
+        return { games: 0, wins: 0, losses: 0, draws: 0, streak: 0 };
+      }
+
+      function saveStats() {
+        try {
+          localStorage.setItem('chess_dojo_4diff_stats_v1', JSON.stringify(state.stats));
+        } catch (e) {}
+      }
+
+      function createInitialBoard() {
+        const b = Array.from({ length: 8 }, () => Array(8).fill(null));
+        const backRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+        for (let c = 0; c < 8; c++) {
+          b[0][c] = { color: BLACK, type: backRank[c] };
+          b[1][c] = { color: BLACK, type: 'p' };
+          b[6][c] = { color: WHITE, type: 'p' };
+          b[7][c] = { color: WHITE, type: backRank[c] };
         }
-      } catch (e) {
-        // ストレージ利用不可時も安全に動作
+        return b;
       }
-      return { games: 0, wins: 0, losses: 0, draws: 0, streak: 0 };
-    }
 
-    /**
-     * 戦績をローカルストレージへ保存
-     */
-    function saveStats() {
-      try {
-        localStorage.setItem('connect4_dojo_4diff_stats_v1', JSON.stringify(state.stats));
-      } catch (e) {
-        // 無視
+      function cloneBoard(board) {
+        return board.map(row => row.map(cell => (cell ? { ...cell } : null)));
       }
-    }
 
-    /**
-     * ボードDOM（42スロットと7列クリック領域）を初期化
-     */
-    function initBoardDOM() {
-      dom.boardGrid.innerHTML = '';
-      dom.columnClickLayer.innerHTML = '';
+      function coordName(r, c) {
+        return `${FILES[c]}${8 - r}`;
+      }
 
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const cell = document.createElement('div');
-          cell.className = 'aspect-square rounded-full slot-well relative flex items-center justify-center p-0.5 sm:p-1';
-          cell.dataset.row = String(r);
-          cell.dataset.col = String(c);
-          dom.boardGrid.appendChild(cell);
+      function isInside(r, c) {
+        return r >= 0 && r < 8 && c >= 0 && c < 8;
+      }
+
+      function getAiColor() {
+        return state.humanColor === WHITE ? BLACK : WHITE;
+      }
+
+      /**
+       * 指定マス (r, c) が attackerColor によって攻撃されているか判定
+       */
+      function isSquareAttacked(board, targetR, targetC, attackerColor) {
+        // ポーンの攻撃判定
+        const pawnDir = attackerColor === WHITE ? 1 : -1;
+        for (const dc of [-1, 1]) {
+          const pr = targetR + pawnDir;
+          const pc = targetC + dc;
+          if (isInside(pr, pc)) {
+            const p = board[pr][pc];
+            if (p && p.color === attackerColor && p.type === 'p') return true;
+          }
         }
+
+        // ナイトの攻撃判定
+        const knightDeltas = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        for (const [dr, dc] of knightDeltas) {
+          const nr = targetR + dr;
+          const nc = targetC + dc;
+          if (isInside(nr, nc)) {
+            const p = board[nr][nc];
+            if (p && p.color === attackerColor && p.type === 'n') return true;
+          }
+        }
+
+        // キングの攻撃判定
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const kr = targetR + dr;
+            const kc = targetC + dc;
+            if (isInside(kr, kc)) {
+              const p = board[kr][kc];
+              if (p && p.color === attackerColor && p.type === 'k') return true;
+            }
+          }
+        }
+
+        // 直線（ルーク・クイーン）
+        const orthoDirs = [[-1,0],[1,0],[0,-1],[0,1]];
+        for (const [dr, dc] of orthoDirs) {
+          let r = targetR + dr;
+          let c = targetC + dc;
+          while (isInside(r, c)) {
+            const p = board[r][c];
+            if (p) {
+              if (p.color === attackerColor && (p.type === 'r' || p.type === 'q')) return true;
+              break;
+            }
+            r += dr;
+            c += dc;
+          }
+        }
+
+        // 斜め（ビショップ・クイーン）
+        const diagDirs = [[-1,-1],[-1,1],[1,-1],[1,1]];
+        for (const [dr, dc] of diagDirs) {
+          let r = targetR + dr;
+          let c = targetC + dc;
+          while (isInside(r, c)) {
+            const p = board[r][c];
+            if (p) {
+              if (p.color === attackerColor && (p.type === 'b' || p.type === 'q')) return true;
+              break;
+            }
+            r += dr;
+            c += dc;
+          }
+        }
+
+        return false;
       }
 
-      for (let c = 0; c < COLS; c++) {
-        const colBtn = document.createElement('button');
-        colBtn.type = 'button';
-        colBtn.setAttribute('aria-label', `${c + 1}列目にコマを落とす`);
-        colBtn.className = 'h-full w-full rounded-xl transition hover:bg-white/10 active:bg-white/15 focus:outline-none cursor-pointer';
-        colBtn.dataset.col = String(c);
-
-        colBtn.addEventListener('mouseenter', () => setPreviewCol(c));
-        colBtn.addEventListener('mouseleave', () => clearPreviewCol());
-        colBtn.addEventListener('focus', () => setPreviewCol(c));
-        colBtn.addEventListener('blur', () => clearPreviewCol());
-        colBtn.addEventListener('click', () => handleHumanColumnClick(c));
-
-        dom.columnClickLayer.appendChild(colBtn);
+      function findKing(board, color) {
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = board[r][c];
+            if (p && p.color === color && p.type === 'k') return { r, c };
+          }
+        }
+        return null;
       }
-    }
 
-    /**
-     * 投下予定プレビュー（上部赤コマ）を表示
-     */
-    function setPreviewCol(col) {
-      if (state.gameOver || state.isAiThinking || state.currentTurn !== HUMAN) {
-        clearPreviewCol();
-        return;
+      function isInCheck(board, color) {
+        const kingPos = findKing(board, color);
+        if (!kingPos) return false;
+        const opp = color === WHITE ? BLACK : WHITE;
+        return isSquareAttacked(board, kingPos.r, kingPos.c, opp);
       }
-      if (getAvailableRow(state.board, col) === -1) {
-        clearPreviewCol();
-        return;
+
+      /**
+       * 擬似合法手の生成（キャスリング・アンパッサン・プロモーション含む）
+       */
+      function generatePseudoLegalMoves(board, color, castling, enPassant) {
+        const moves = [];
+        const opp = color === WHITE ? BLACK : WHITE;
+
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const piece = board[r][c];
+            if (!piece || piece.color !== color) continue;
+
+            if (piece.type === 'p') {
+              const dir = color === WHITE ? -1 : 1;
+              const startRow = color === WHITE ? 6 : 1;
+              const promoRow = color === WHITE ? 0 : 7;
+
+              // 前進1マス
+              const r1 = r + dir;
+              if (isInside(r1, c) && !board[r1][c]) {
+                if (r1 === promoRow) {
+                  for (const promo of ['q', 'r', 'b', 'n']) {
+                    moves.push({ fromR: r, fromC: c, toR: r1, toC: c, promotion: promo });
+                  }
+                } else {
+                  moves.push({ fromR: r, fromC: c, toR: r1, toC: c });
+                  // 初期位置から2マス
+                  const r2 = r + dir * 2;
+                  if (r === startRow && !board[r2][c]) {
+                    moves.push({ fromR: r, fromC: c, toR: r2, toC: c, isDoublePawn: true });
+                  }
+                }
+              }
+
+              // 斜め取り & アンパッサン
+              for (const dc of [-1, 1]) {
+                const tc = c + dc;
+                if (!isInside(r1, tc)) continue;
+                const target = board[r1][tc];
+                if (target && target.color === opp) {
+                  if (r1 === promoRow) {
+                    for (const promo of ['q', 'r', 'b', 'n']) {
+                      moves.push({ fromR: r, fromC: c, toR: r1, toC: tc, captured: target.type, promotion: promo });
+                    }
+                  } else {
+                    moves.push({ fromR: r, fromC: c, toR: r1, toC: tc, captured: target.type });
+                  }
+                } else if (enPassant && enPassant.r === r1 && enPassant.c === tc) {
+                  moves.push({ fromR: r, fromC: c, toR: r1, toC: tc, isEnPassant: true, captured: 'p' });
+                }
+              }
+            } else if (piece.type === 'n') {
+              const deltas = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+              for (const [dr, dc] of deltas) {
+                const nr = r + dr, nc = c + dc;
+                if (!isInside(nr, nc)) continue;
+                const target = board[nr][nc];
+                if (!target || target.color === opp) {
+                  moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, captured: target ? target.type : null });
+                }
+              }
+            } else if (piece.type === 'b' || piece.type === 'r' || piece.type === 'q') {
+              const dirs = [];
+              if (piece.type === 'r' || piece.type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+              if (piece.type === 'b' || piece.type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+              for (const [dr, dc] of dirs) {
+                let nr = r + dr, nc = c + dc;
+                while (isInside(nr, nc)) {
+                  const target = board[nr][nc];
+                  if (!target) {
+                    moves.push({ fromR: r, fromC: c, toR: nr, toC: nc });
+                  } else {
+                    if (target.color === opp) {
+                      moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, captured: target.type });
+                    }
+                    break;
+                  }
+                  nr += dr;
+                  nc += dc;
+                }
+              }
+            } else if (piece.type === 'k') {
+              for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                  if (dr === 0 && dc === 0) continue;
+                  const nr = r + dr, nc = c + dc;
+                  if (!isInside(nr, nc)) continue;
+                  const target = board[nr][nc];
+                  if (!target || target.color === opp) {
+                    moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, captured: target ? target.type : null });
+                  }
+                }
+              }
+
+              // キャスリング
+              const homeRow = color === WHITE ? 7 : 0;
+              if (r === homeRow && c === 4 && !isSquareAttacked(board, homeRow, 4, opp)) {
+                const canK = color === WHITE ? castling.wK : castling.bK;
+                const canQ = color === WHITE ? castling.wQ : castling.bQ;
+                if (
+                  canK &&
+                  !board[homeRow][5] && !board[homeRow][6] &&
+                  board[homeRow][7]?.type === 'r' && board[homeRow][7]?.color === color &&
+                  !isSquareAttacked(board, homeRow, 5, opp) &&
+                  !isSquareAttacked(board, homeRow, 6, opp)
+                ) {
+                  moves.push({ fromR: homeRow, fromC: 4, toR: homeRow, toC: 6, castle: 'K' });
+                }
+                if (
+                  canQ &&
+                  !board[homeRow][3] && !board[homeRow][2] && !board[homeRow][1] &&
+                  board[homeRow][0]?.type === 'r' && board[homeRow][0]?.color === color &&
+                  !isSquareAttacked(board, homeRow, 3, opp) &&
+                  !isSquareAttacked(board, homeRow, 2, opp)
+                ) {
+                  moves.push({ fromR: homeRow, fromC: 4, toR: homeRow, toC: 2, castle: 'Q' });
+                }
+              }
+            }
+          }
+        }
+
+        return moves;
       }
-      const children = dom.hoverPreviewRow.children;
-      for (let i = 0; i < COLS; i++) {
-        const disc = children[i]?.firstElementChild;
-        if (disc) {
-          if (i === col) {
-            disc.classList.remove('opacity-0');
-            disc.classList.add('opacity-95', 'scale-105');
-          } else {
-            disc.classList.add('opacity-0');
-            disc.classList.remove('opacity-95', 'scale-105');
+
+      /**
+       * 手を適用した新しい盤面状態（探索用・軽量）を返す
+       */
+      function applyMoveToState(board, castling, move) {
+        const nextBoard = cloneBoard(board);
+        const nextCastling = { ...castling };
+        const piece = nextBoard[move.fromR][move.fromC];
+        let nextEnPassant = null;
+
+        nextBoard[move.fromR][move.fromC] = null;
+
+        if (move.isEnPassant) {
+          nextBoard[move.fromR][move.toC] = null;
+        }
+
+        if (move.castle === 'K') {
+          const row = move.fromR;
+          nextBoard[row][5] = nextBoard[row][7];
+          nextBoard[row][7] = null;
+        } else if (move.castle === 'Q') {
+          const row = move.fromR;
+          nextBoard[row][3] = nextBoard[row][0];
+          nextBoard[row][0] = null;
+        }
+
+        if (move.promotion) {
+          nextBoard[move.toR][move.toC] = { color: piece.color, type: move.promotion };
+        } else {
+          nextBoard[move.toR][move.toC] = piece;
+        }
+
+        if (move.isDoublePawn) {
+          nextEnPassant = { r: (move.fromR + move.toR) / 2, c: move.fromC };
+        }
+
+        // キャスリング権利更新
+        if (piece.type === 'k') {
+          if (piece.color === WHITE) { nextCastling.wK = false; nextCastling.wQ = false; }
+          else { nextCastling.bK = false; nextCastling.bQ = false; }
+        }
+        if (move.fromR === 7 && move.fromC === 0) nextCastling.wQ = false;
+        if (move.fromR === 7 && move.fromC === 7) nextCastling.wK = false;
+        if (move.fromR === 0 && move.fromC === 0) nextCastling.bQ = false;
+        if (move.fromR === 0 && move.fromC === 7) nextCastling.bK = false;
+        if (move.toR === 7 && move.toC === 0) nextCastling.wQ = false;
+        if (move.toR === 7 && move.toC === 7) nextCastling.wK = false;
+        if (move.toR === 0 && move.toC === 0) nextCastling.bQ = false;
+        if (move.toR === 0 && move.toC === 7) nextCastling.bK = false;
+
+        return { board: nextBoard, castling: nextCastling, enPassant: nextEnPassant };
+      }
+
+      /**
+       * 完全合法手リストを生成（自玉に王手が残る手を除外）
+       */
+      function generateLegalMoves(board, color, castling, enPassant) {
+        const pseudo = generatePseudoLegalMoves(board, color, castling, enPassant);
+        const legal = [];
+        for (const m of pseudo) {
+          const sim = applyMoveToState(board, castling, m);
+          if (!isInCheck(sim.board, color)) {
+            legal.push(m);
+          }
+        }
+        return legal;
+      }
+
+      /**
+       * 手の表記テキストを生成
+       */
+      function formatMoveNotation(board, move, givesCheck, isMate) {
+        if (move.castle === 'K') return isMate ? 'O-O #' : givesCheck ? 'O-O +' : 'O-O';
+        if (move.castle === 'Q') return isMate ? 'O-O-O #' : givesCheck ? 'O-O-O +' : 'O-O-O';
+        const piece = board[move.fromR][move.fromC];
+        const sym = UNICODE_PIECES[piece.color][piece.type];
+        const captureMark = move.captured ? '×' : '→';
+        const promoMark = move.promotion ? `=${UNICODE_PIECES[piece.color][move.promotion]}` : '';
+        const suffix = isMate ? ' #詰み' : givesCheck ? ' +王手' : '';
+        return `${sym} ${coordName(move.fromR, move.fromC)}${captureMark}${coordName(move.toR, move.toC)}${promoMark}${suffix}`;
+      }
+
+      /**
+       * 盤面DOMの初期化（先手/後手に応じて上下反転対応）
+       */
+      function buildBoardDOM() {
+        dom.boardGrid.innerHTML = '';
+        const flip = state.humanColor === BLACK;
+
+        for (let viewR = 0; viewR < 8; viewR++) {
+          for (let viewC = 0; viewC < 8; viewC++) {
+            const r = flip ? 7 - viewR : viewR;
+            const c = flip ? 7 - viewC : viewC;
+            const isLight = (r + c) % 2 === 0;
+
+            const sq = document.createElement('button');
+            sq.type = 'button';
+            sq.dataset.r = String(r);
+            sq.dataset.c = String(c);
+            sq.className = `relative flex items-center justify-center aspect-square ${isLight ? 'chess-sq-light' : 'chess-sq-dark'} focus:outline-none cursor-pointer transition-colors`;
+
+            // 座標ラベル
+            if (viewC === 0) {
+              const rankLbl = document.createElement('span');
+              rankLbl.className = `absolute top-0.5 left-1 text-[9px] sm:text-[10px] font-mono font-black pointer-events-none ${isLight ? 'text-slate-700' : 'text-blue-200/70'}`;
+              rankLbl.textContent = String(8 - r);
+              sq.appendChild(rankLbl);
+            }
+            if (viewR === 7) {
+              const fileLbl = document.createElement('span');
+              fileLbl.className = `absolute bottom-0.5 right-1 text-[9px] sm:text-[10px] font-mono font-black pointer-events-none ${isLight ? 'text-slate-700' : 'text-blue-200/70'}`;
+              fileLbl.textContent = FILES[c];
+              sq.appendChild(fileLbl);
+            }
+
+            const pieceLayer = document.createElement('span');
+            pieceLayer.className = 'piece-holder text-2xl sm:text-4xl md:text-[42px] leading-none select-none pointer-events-none transition-transform duration-150';
+            sq.appendChild(pieceLayer);
+
+            const hintLayer = document.createElement('span');
+            hintLayer.className = 'hint-holder absolute inset-0 pointer-events-none flex items-center justify-center';
+            sq.appendChild(hintLayer);
+
+            sq.addEventListener('click', () => handleSquareClick(r, c));
+            dom.boardGrid.appendChild(sq);
           }
         }
       }
-    }
 
-    /**
-     * 投下予定プレビューを消去
-     */
-    function clearPreviewCol() {
-      const children = dom.hoverPreviewRow.children;
-      for (let i = 0; i < COLS; i++) {
-        const disc = children[i]?.firstElementChild;
-        if (disc) {
-          disc.classList.add('opacity-0');
-          disc.classList.remove('opacity-95', 'scale-105');
+      /**
+       * マスクリック時の選択・移動処理
+       */
+      function handleSquareClick(r, c) {
+        if (state.gameOver || state.isAiThinking || state.turn !== state.humanColor || state.pendingPromotion) {
+          return;
+        }
+
+        // すでに駒を選択中で、移動先マスをクリックした場合
+        if (state.selected) {
+          const matchingMoves = state.legalMovesForSelected.filter(m => m.toR === r && m.toC === c);
+          if (matchingMoves.length > 0) {
+            if (matchingMoves.length > 1 && matchingMoves[0].promotion) {
+              // プロモーション選択モーダルを開く
+              state.pendingPromotion = { moves: matchingMoves };
+              renderPromotionModal();
+              return;
+            }
+            stopTurnTimer();
+            executeMove(matchingMoves[0], false);
+            return;
+          }
+        }
+
+        // 自分の駒を選択
+        const clickedPiece = state.board[r][c];
+        if (clickedPiece && clickedPiece.color === state.humanColor) {
+          if (state.selected && state.selected.r === r && state.selected.c === c) {
+            state.selected = null;
+            state.legalMovesForSelected = [];
+          } else {
+            state.selected = { r, c };
+            const allLegal = generateLegalMoves(state.board, state.humanColor, state.castling, state.enPassant);
+            state.legalMovesForSelected = allLegal.filter(m => m.fromR === r && m.fromC === c);
+          }
+          renderBoard();
+        } else {
+          state.selected = null;
+          state.legalMovesForSelected = [];
+          renderBoard();
         }
       }
-    }
 
-    /**
-     * 指定列でコマが落ちる最下段の行番号を取得。満杯なら -1
-     */
-    function getAvailableRow(board, col) {
-      if (col < 0 || col >= COLS) return -1;
-      for (let r = ROWS - 1; r >= 0; r--) {
-        if (board[r][col] === EMPTY) {
-          return r;
+      function renderPromotionModal() {
+        if (!state.pendingPromotion) {
+          dom.promoOverlay.classList.add('hidden');
+          return;
+        }
+        const color = state.humanColor;
+        const buttons = dom.promoOverlay.querySelectorAll('button[data-promo]');
+        buttons.forEach(btn => {
+          const pType = btn.dataset.promo;
+          btn.textContent = UNICODE_PIECES[color][pType];
+          btn.className = `py-3 rounded-xl bg-slate-800 hover:bg-blue-600/40 border border-slate-700 hover:border-blue-400 text-2xl sm:text-3xl transition cursor-pointer ${color === WHITE ? 'chess-piece-white' : 'chess-piece-black'}`;
+        });
+        dom.promoOverlay.classList.remove('hidden');
+      }
+
+      /**
+       * 指し手を実行し、勝敗・チェック・次手番へ進める
+       */
+      function executeMove(move, wasTimeout = false) {
+        const movingColor = state.turn;
+        const notationBeforeCheck = formatMoveNotation(state.board, move, false, false);
+
+        state.history.push({
+          board: cloneBoard(state.board),
+          turn: state.turn,
+          castling: { ...state.castling },
+          enPassant: state.enPassant ? { ...state.enPassant } : null,
+          lastMove: state.lastMove ? { ...state.lastMove } : null,
+          inCheckColor: state.inCheckColor,
+          moveLog: state.moveLog.map(x => ({ ...x })),
+          capturedByHuman: [...state.capturedByHuman],
+          capturedByAi: [...state.capturedByAi],
+          aiInsight: { ...state.lastAiInsight },
+        });
+
+        if (move.captured) {
+          const oppColor = movingColor === WHITE ? BLACK : WHITE;
+          const capSymbol = UNICODE_PIECES[oppColor][move.captured];
+          if (movingColor === state.humanColor) state.capturedByHuman.push(capSymbol);
+          else state.capturedByAi.push(capSymbol);
+        }
+
+        const sim = applyMoveToState(state.board, state.castling, move);
+        state.board = sim.board;
+        state.castling = sim.castling;
+        state.enPassant = sim.enPassant;
+        state.lastMove = { fromR: move.fromR, fromC: move.fromC, toR: move.toR, toC: move.toC };
+        state.selected = null;
+        state.legalMovesForSelected = [];
+        state.pendingPromotion = null;
+        dom.promoOverlay.classList.add('hidden');
+
+        const nextColor = movingColor === WHITE ? BLACK : WHITE;
+        const nextInCheck = isInCheck(state.board, nextColor);
+        const nextLegalMoves = generateLegalMoves(state.board, nextColor, state.castling, state.enPassant);
+        const isMate = nextInCheck && nextLegalMoves.length === 0;
+        const isStalemate = !nextInCheck && nextLegalMoves.length === 0;
+
+        state.inCheckColor = nextInCheck ? nextColor : null;
+        const suffix = isMate ? ' #詰み' : nextInCheck ? ' +王手' : '';
+        state.moveLog.push({
+          moveNumber: state.moveLog.length + 1,
+          color: movingColor,
+          isHuman: movingColor === state.humanColor,
+          text: notationBeforeCheck + suffix,
+          wasTimeout,
+        });
+
+        if (isMate || isStalemate) {
+          state.gameOver = true;
+          state.isAiThinking = false;
+          if (isMate) {
+            const humanWon = movingColor === state.humanColor;
+            state.resultType = humanWon ? 'WIN' : 'LOSS';
+            state.resultReason = humanWon ? 'チェックメイト！あなたの勝利！' : 'チェックメイト（AIの勝利）';
+          } else {
+            state.resultType = 'DRAW';
+            state.resultReason = 'ステイルメイト（引き分け）';
+          }
+          recordMatchResult(state.resultType);
+          renderAll();
+          return;
+        }
+
+        state.turn = nextColor;
+        renderAll();
+
+        if (state.turn === getAiColor()) {
+          scheduleAiTurn();
+        } else {
+          startTurnTimerIfNeeded();
         }
       }
-      return -1;
-    }
 
-    /**
-     * 盤面が満杯か判定
-     */
-    function isBoardFull(board) {
-      for (let c = 0; c < COLS; c++) {
-        if (board[0][c] === EMPTY) return false;
+      function recordMatchResult(resultType) {
+        state.stats.games += 1;
+        if (resultType === 'WIN') {
+          state.stats.wins += 1;
+          state.stats.streak = state.stats.streak > 0 ? state.stats.streak + 1 : 1;
+        } else if (resultType === 'LOSS') {
+          state.stats.losses += 1;
+          state.stats.streak = state.stats.streak < 0 ? state.stats.streak - 1 : -1;
+        } else {
+          state.stats.draws += 1;
+          state.stats.streak = 0;
+        }
+        saveStats();
       }
-      return true;
-    }
 
-    /**
-     * 勝敗判定。勝利時は { winner, cells }、引き分けは { winner: 'DRAW', cells: [] }、続行中は null
-     */
-    function checkWinner(board) {
-      const directions = [
-        [0, 1],  // 横
-        [1, 0],  // 縦
-        [1, 1],  // 右下斜め
-        [1, -1], // 左下斜め
-      ];
+      /**
+       * =====================================================================
+       * 4段階難易度対応 チェス AI エンジン
+       * =====================================================================
+       */
+      function scheduleAiTurn() {
+        clearTimeout(state.aiTimeoutId);
+        state.isAiThinking = true;
+        renderStatusAndInsight();
 
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const player = board[r][c];
-          if (player === EMPTY) continue;
+        state.aiTimeoutId = setTimeout(() => {
+          if (state.gameOver || state.turn !== getAiColor()) {
+            state.isAiThinking = false;
+            renderStatusAndInsight();
+            return;
+          }
 
-          for (const [dr, dc] of directions) {
-            const cells = [{ r, c }];
-            let nr = r + dr;
-            let nc = c + dc;
-            while (
-              nr >= 0 && nr < ROWS &&
-              nc >= 0 && nc < COLS &&
-              board[nr][nc] === player
-            ) {
-              cells.push({ r: nr, c: nc });
-              if (cells.length === 4) {
-                return { winner: player, cells };
-              }
-              nr += dr;
-              nc += dc;
+          const res = computeBestChessMove();
+          state.lastAiInsight = {
+            moveLabel: res.moveLabel,
+            score: res.score,
+            depth: res.depth,
+            reasoning: res.reasoning,
+          };
+          state.isAiThinking = false;
+          if (res.move) {
+            executeMove(res.move, false);
+          }
+        }, 160);
+      }
+
+      function computeBestChessMove() {
+        const aiColor = getAiColor();
+        const cfg = CHESS_DIFF_PARAMS[state.difficulty] || CHESS_DIFF_PARAMS.impossible;
+        const diffMeta = SHARED_DIFFICULTIES[state.difficulty];
+        const legalMoves = generateLegalMoves(state.board, aiColor, state.castling, state.enPassant);
+
+        if (legalMoves.length === 0) {
+          return { move: null, moveLabel: 'なし', score: 0, depth: 0, reasoning: '合法手がありません。' };
+        }
+
+        // イージー・ノーマル・ハードの確率的な緩い手
+        if (cfg.blunderChance > 0 && legalMoves.length > 1 && Math.random() < cfg.blunderChance) {
+          const picked = legalMoves[Math.floor(Math.random() * legalMoves.length)];
+          const label = formatMoveNotation(state.board, picked, false, false);
+          return {
+            move: picked,
+            moveLabel: label,
+            score: 0,
+            depth: 1,
+            reasoning: `【${diffMeta.label}】${label} を選択。少し隙のある手なので、駒得や中央制圧を狙ってみましょう。`
+          };
+        }
+
+        tt = new Map();
+        const startTime = performance.now();
+        let bestMove = legalMoves[0];
+        let bestScore = -Infinity;
+        let reachedDepth = 1;
+
+        if (cfg.iterative) {
+          for (let depth = 1; depth <= cfg.maxDepth; depth++) {
+            if (depth > 1 && performance.now() - startTime > cfg.timeBudgetMs) break;
+            const searchRes = searchRootChess(state.board, state.castling, state.enPassant, aiColor, depth, cfg.evalNoise);
+            bestMove = searchRes.move;
+            bestScore = searchRes.score;
+            reachedDepth = depth;
+            if (bestScore >= 90000) break;
+          }
+        } else {
+          const searchRes = searchRootChess(state.board, state.castling, state.enPassant, aiColor, cfg.maxDepth, cfg.evalNoise);
+          bestMove = searchRes.move;
+          bestScore = searchRes.score;
+          reachedDepth = cfg.maxDepth;
+        }
+
+        const label = formatMoveNotation(state.board, bestMove, false, false);
+        const reasoning = buildChessReasoning(bestMove, bestScore, label, diffMeta.label);
+
+        return {
+          move: bestMove,
+          moveLabel: label,
+          score: Math.round(bestScore),
+          depth: reachedDepth,
+          reasoning,
+        };
+      }
+
+      function orderChessMoves(board, moves) {
+        return moves.slice().sort((a, b) => {
+          let scoreA = 0, scoreB = 0;
+          if (a.captured) {
+            const victim = PIECE_VALUES[a.captured] || 100;
+            const attacker = PIECE_VALUES[board[a.fromR][a.fromC]?.type] || 100;
+            scoreA += 10 * victim - attacker;
+          }
+          if (b.captured) {
+            const victim = PIECE_VALUES[b.captured] || 100;
+            const attacker = PIECE_VALUES[board[b.fromR][b.fromC]?.type] || 100;
+            scoreB += 10 * victim - attacker;
+          }
+          if (a.promotion) scoreA += 800;
+          if (b.promotion) scoreB += 800;
+          if (a.castle) scoreA += 120;
+          if (b.castle) scoreB += 120;
+          // 中央寄り bonus
+          scoreA += (4 - Math.abs(3.5 - a.toC)) * 4;
+          scoreB += (4 - Math.abs(3.5 - b.toC)) * 4;
+          return scoreB - scoreA;
+        });
+      }
+
+      function searchRootChess(board, castling, enPassant, aiColor, depth, evalNoise) {
+        const oppColor = aiColor === WHITE ? BLACK : WHITE;
+        const ordered = orderChessMoves(board, generateLegalMoves(board, aiColor, castling, enPassant));
+        let alpha = -Infinity;
+        const beta = Infinity;
+        let bestMove = ordered[0];
+        let bestScore = -Infinity;
+
+        for (const move of ordered) {
+          const sim = applyMoveToState(board, castling, move);
+          let score = -alphaBetaChess(sim.board, sim.castling, sim.enPassant, oppColor, depth - 1, -beta, -alpha, aiColor);
+          if (evalNoise > 0 && Math.abs(score) < 80000) {
+            score += (Math.random() * 2 - 1) * evalNoise;
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            bestMove = move;
+          }
+          if (score > alpha) alpha = score;
+        }
+
+        return { move: bestMove, score: bestScore };
+      }
+
+      function hashChessState(board, turn, castling) {
+        let s = `${turn}:${castling.wK?1:0}${castling.wQ?1:0}${castling.bK?1:0}${castling.bQ?1:0}:`;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = board[r][c];
+            s += p ? (p.color === WHITE ? p.type.toUpperCase() : p.type) : '.';
+          }
+        }
+        return s;
+      }
+
+      function alphaBetaChess(board, castling, enPassant, turnColor, depth, alpha, beta, rootAiColor) {
+        const alphaOrig = alpha;
+        const key = hashChessState(board, turnColor, castling);
+        const entry = tt.get(key);
+        if (entry && entry.depth >= depth) {
+          if (entry.flag === 0) return entry.score;
+          if (entry.flag === 1) alpha = Math.max(alpha, entry.score);
+          else if (entry.flag === 2) beta = Math.min(beta, entry.score);
+          if (alpha >= beta) return entry.score;
+        }
+
+        const legalMoves = generateLegalMoves(board, turnColor, castling, enPassant);
+        if (legalMoves.length === 0) {
+          if (isInCheck(board, turnColor)) {
+            return -(100000 + depth * 500);
+          }
+          return 0; // ステイルメイト
+        }
+
+        if (depth === 0) {
+          const ev = evaluateChessBoard(board, rootAiColor);
+          return turnColor === rootAiColor ? ev : -ev;
+        }
+
+        const ordered = orderChessMoves(board, legalMoves);
+        const oppColor = turnColor === WHITE ? BLACK : WHITE;
+        let maxScore = -Infinity;
+
+        for (const move of ordered) {
+          const sim = applyMoveToState(board, castling, move);
+          const score = -alphaBetaChess(sim.board, sim.castling, sim.enPassant, oppColor, depth - 1, -beta, -alpha, rootAiColor);
+          if (score > maxScore) maxScore = score;
+          if (score > alpha) alpha = score;
+          if (alpha >= beta) break;
+        }
+
+        let flag = 0;
+        if (maxScore <= alphaOrig) flag = 2;
+        else if (maxScore >= beta) flag = 1;
+
+        if (tt.size > 90000) tt.clear();
+        tt.set(key, { depth, score: maxScore, flag });
+
+        return maxScore;
+      }
+
+      function evaluateChessBoard(board, aiColor) {
+        let score = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = board[r][c];
+            if (!p) continue;
+            const base = PIECE_VALUES[p.type] || 0;
+            const pstRow = p.color === WHITE ? r : 7 - r;
+            const posBonus = (PST[p.type] && PST[p.type][pstRow]) ? PST[p.type][pstRow][c] : 0;
+            const total = base + posBonus;
+            score += p.color === aiColor ? total : -total;
+          }
+        }
+        return score;
+      }
+
+      function buildChessReasoning(move, score, label, diffLabel) {
+        const piece = state.board[move.fromR][move.fromC];
+        const pName = piece ? PIECE_JP_NAMES[piece.type] : '駒';
+        if (score >= 90000) {
+          return `【${diffLabel}】${label} から強制チェックメイト（詰み）のラインを読み切りました。`;
+        }
+        if (move.castle) {
+          return `【${diffLabel}】キャスリング（${label}）でキングを安全な位置へ避難させ、ルークを戦線へ参加させます。`;
+        }
+        if (move.captured) {
+          const capName = PIECE_JP_NAMES[move.captured] || '駒';
+          return `【${diffLabel}】${label} で相手の${capName}を奪取し、駒得と盤面支配を拡大しました。`;
+        }
+        return `【${diffLabel}】${pName}を ${label} へ展開。中央支配と駒の連携効率を高めています。`;
+      }
+
+      /**
+       * 一手戻す（Undo）
+       */
+      function handleUndo() {
+        if (state.isAiThinking || state.history.length === 0) return;
+        stopTurnTimer();
+        clearTimeout(state.aiTimeoutId);
+
+        if (state.gameOver && state.resultType) {
+          if (state.stats.games > 0) state.stats.games -= 1;
+          if (state.resultType === 'WIN' && state.stats.wins > 0) state.stats.wins -= 1;
+          else if (state.resultType === 'LOSS' && state.stats.losses > 0) state.stats.losses -= 1;
+          else if (state.resultType === 'DRAW' && state.stats.draws > 0) state.stats.draws -= 1;
+          state.stats.streak = 0;
+          saveStats();
+        }
+
+        let snap = state.history.pop();
+        while (snap && snap.turn !== state.humanColor && state.history.length > 0) {
+          snap = state.history.pop();
+        }
+        if (!snap) return;
+
+        state.board = cloneBoard(snap.board);
+        state.turn = snap.turn;
+        state.castling = { ...snap.castling };
+        state.enPassant = snap.enPassant ? { ...snap.enPassant } : null;
+        state.lastMove = snap.lastMove ? { ...snap.lastMove } : null;
+        state.inCheckColor = snap.inCheckColor;
+        state.moveLog = snap.moveLog.map(x => ({ ...x }));
+        state.capturedByHuman = [...snap.capturedByHuman];
+        state.capturedByAi = [...snap.capturedByAi];
+        state.lastAiInsight = { ...snap.aiInsight };
+        state.selected = null;
+        state.legalMovesForSelected = [];
+        state.pendingPromotion = null;
+        dom.promoOverlay.classList.add('hidden');
+        state.gameOver = false;
+        state.resultType = null;
+        state.resultReason = '';
+        state.isAiThinking = false;
+
+        renderAll();
+        if (state.turn === getAiColor()) scheduleAiTurn();
+        else startTurnTimerIfNeeded();
+      }
+
+      function resetMatch() {
+        stopTurnTimer();
+        clearTimeout(state.aiTimeoutId);
+        state.board = createInitialBoard();
+        state.turn = WHITE;
+        state.castling = { wK: true, wQ: true, bK: true, bQ: true };
+        state.enPassant = null;
+        state.selected = null;
+        state.legalMovesForSelected = [];
+        state.lastMove = null;
+        state.pendingPromotion = null;
+        dom.promoOverlay.classList.add('hidden');
+        state.gameOver = false;
+        state.resultType = null;
+        state.resultReason = '';
+        state.inCheckColor = null;
+        state.isAiThinking = false;
+        state.history = [];
+        state.moveLog = [];
+        state.capturedByHuman = [];
+        state.capturedByAi = [];
+        state.lastAiInsight = {
+          moveLabel: null,
+          score: 0,
+          depth: 0,
+          reasoning: '中央4マス（d4・e4・d5・e5）の支配と駒の展開、キングの安全度を総合評価して指し手を選びます。'
+        };
+
+        buildBoardDOM();
+        renderAll();
+
+        if (state.turn === getAiColor()) {
+          scheduleAiTurn();
+        } else {
+          startTurnTimerIfNeeded();
+        }
+      }
+
+      function updateDifficultyUI() {
+        const meta = SHARED_DIFFICULTIES[state.difficulty];
+        dom.diffDescText.textContent = meta.chessDesc;
+        dom.headerModeSub.textContent = meta.subTitle;
+        const aiColorLabel = getAiColor() === WHITE ? '白' : '黒';
+        dom.aiNameLabel.textContent = `AI（${aiColorLabel}・${meta.shortTag}）`;
+
+        const baseInactive = 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300';
+        dom.diffEasyBtn.className = state.difficulty === 'easy'
+          ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-emerald-600/25 border-emerald-400 text-emerald-100 shadow'
+          : `${baseInactive} hover:border-emerald-500/50`;
+        dom.diffNormalBtn.className = state.difficulty === 'normal'
+          ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-blue-600/30 border-blue-400 text-blue-100 shadow'
+          : `${baseInactive} hover:border-blue-500/50`;
+        dom.diffHardBtn.className = state.difficulty === 'hard'
+          ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-amber-500/25 border-amber-400 text-amber-100 shadow'
+          : `${baseInactive} hover:border-amber-500/50`;
+        dom.diffImpossibleBtn.className = state.difficulty === 'impossible'
+          ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-gradient-to-r from-red-600 to-rose-700 border-red-400/70 text-white shadow-redGlow'
+          : `${baseInactive} hover:border-red-500/50`;
+      }
+
+      function renderBoard() {
+        const legalMap = new Map();
+        for (const m of state.legalMovesForSelected) {
+          legalMap.set(`${m.toR},${m.toC}`, m);
+        }
+
+        const squares = dom.boardGrid.children;
+        for (let i = 0; i < squares.length; i++) {
+          const sq = squares[i];
+          const r = Number(sq.dataset.r);
+          const c = Number(sq.dataset.c);
+          const piece = state.board[r][c];
+          const pieceHolder = sq.querySelector('.piece-holder');
+          const hintHolder = sq.querySelector('.hint-holder');
+
+          // ハイライト初期化
+          sq.style.boxShadow = '';
+          hintHolder.innerHTML = '';
+
+          const isSelected = state.selected && state.selected.r === r && state.selected.c === c;
+          const isLastFrom = state.lastMove && state.lastMove.fromR === r && state.lastMove.fromC === c;
+          const isLastTo = state.lastMove && state.lastMove.toR === r && state.lastMove.toC === c;
+          const isCheckedKing = piece && piece.type === 'k' && piece.color === state.inCheckColor;
+
+          if (isCheckedKing) {
+            sq.style.boxShadow = 'inset 0 0 0 3px #ef4444, inset 0 0 18px rgba(239,68,68,0.85)';
+          } else if (isSelected) {
+            sq.style.boxShadow = 'inset 0 0 0 3px #facc15, inset 0 0 14px rgba(250,204,21,0.65)';
+          } else if (isLastFrom || isLastTo) {
+            sq.style.boxShadow = 'inset 0 0 0 2px rgba(56, 189, 248, 0.75), inset 0 0 12px rgba(56, 189, 248, 0.35)';
+          }
+
+          if (piece) {
+            pieceHolder.textContent = UNICODE_PIECES[piece.color][piece.type];
+            pieceHolder.className = `piece-holder text-2xl sm:text-4xl md:text-[42px] leading-none select-none pointer-events-none transition-transform duration-150 ${piece.color === WHITE ? 'chess-piece-white' : 'chess-piece-black'} ${isSelected ? 'scale-110' : ''}`;
+          } else {
+            pieceHolder.textContent = '';
+          }
+
+          // 合法手ガイド表示
+          const targetMove = legalMap.get(`${r},${c}`);
+          if (targetMove) {
+            if (piece || targetMove.isEnPassant) {
+              const ring = document.createElement('span');
+              ring.className = 'w-[82%] h-[82%] rounded-full border-4 border-red-400/90 shadow-lg';
+              hintHolder.appendChild(ring);
+            } else {
+              const dot = document.createElement('span');
+              dot.className = 'w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-emerald-400/90 shadow';
+              hintHolder.appendChild(dot);
             }
           }
         }
       }
 
-      if (isBoardFull(board)) {
+      function renderStatusAndInsight() {
+        const humanIsWhite = state.humanColor === WHITE;
+        dom.youLabel.textContent = humanIsWhite ? 'あなた（白）' : 'あなた（黒）';
+        dom.youIcon.textContent = humanIsWhite ? '♔' : '♚';
+        dom.youIcon.className = `w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${humanIsWhite ? 'bg-slate-800 border-slate-700 chess-piece-white' : 'bg-slate-400 border-slate-300 chess-piece-black'} border flex items-center justify-center text-xl shrink-0`;
+
+        dom.aiIcon.textContent = humanIsWhite ? '♚' : '♔';
+        dom.aiIcon.className = `w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${humanIsWhite ? 'bg-slate-400 border-slate-300 chess-piece-black' : 'bg-slate-800 border-slate-700 chess-piece-white'} border flex items-center justify-center text-xl shrink-0`;
+
+        dom.turnCountLabel.textContent = state.gameOver
+          ? `全 ${state.moveLog.length} 手で決着`
+          : `第 ${state.moveLog.length + 1} 手`;
+
+        if (state.gameOver) {
+          dom.statusHeadline.textContent = state.resultReason;
+          dom.statusHeadline.className = state.resultType === 'WIN'
+            ? 'text-xs sm:text-sm font-black text-emerald-400 leading-tight mt-0.5'
+            : state.resultType === 'LOSS'
+              ? 'text-xs sm:text-sm font-black text-red-400 leading-tight mt-0.5'
+              : 'text-xs sm:text-sm font-black text-amber-300 leading-tight mt-0.5';
+        } else if (state.isAiThinking) {
+          dom.statusHeadline.textContent = 'AI が思考中...';
+          dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-amber-300 leading-tight mt-0.5';
+        } else if (state.inCheckColor === state.humanColor) {
+          dom.statusHeadline.textContent = '王手（チェック）！キングを守れ';
+          dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-red-400 animate-pulse leading-tight mt-0.5';
+        } else if (state.turn === state.humanColor) {
+          dom.statusHeadline.textContent = 'あなたの番（駒をタップ）';
+          dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-red-400 leading-tight mt-0.5';
+        } else {
+          dom.statusHeadline.textContent = 'AI の手番';
+          dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-amber-300 leading-tight mt-0.5';
+        }
+
+        if (!state.gameOver && state.turn === state.humanColor && !state.isAiThinking) {
+          dom.youCard.className = 'flex items-center gap-2.5 p-2 rounded-xl bg-slate-950 border-2 border-red-500 shadow-redGlow transition';
+          dom.youBadge.textContent = 'あなたの番';
+          dom.youBadge.className = 'text-[11px] font-extrabold text-red-400';
+
+          dom.aiCard.className = 'flex items-center justify-end gap-2.5 p-2 rounded-xl bg-slate-950/70 border border-slate-800 transition text-right opacity-75';
+          dom.aiBadge.textContent = '待機中';
+          dom.aiBadge.className = 'text-[11px] font-bold text-slate-500';
+        } else if (!state.gameOver && (state.turn === getAiColor() || state.isAiThinking)) {
+          dom.aiCard.className = 'flex items-center justify-end gap-2.5 p-2 rounded-xl bg-slate-950 border-2 border-amber-400 shadow-yellowGlow transition text-right';
+          dom.aiBadge.textContent = state.isAiThinking ? '思考中...' : 'AIの番';
+          dom.aiBadge.className = 'text-[11px] font-extrabold text-amber-300';
+
+          dom.youCard.className = 'flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/70 border border-slate-800 transition opacity-75';
+          dom.youBadge.textContent = '待機中';
+          dom.youBadge.className = 'text-[11px] font-bold text-slate-500';
+        } else {
+          dom.youCard.className = 'flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-slate-800 transition';
+          dom.aiCard.className = 'flex items-center justify-end gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-slate-800 transition text-right';
+          dom.youBadge.textContent = '対局終了';
+          dom.aiBadge.textContent = '対局終了';
+        }
+
+        dom.capturedByHuman.textContent = state.capturedByHuman.length > 0 ? state.capturedByHuman.join(' ') : 'なし';
+        dom.capturedByAi.textContent = state.capturedByAi.length > 0 ? state.capturedByAi.join(' ') : 'なし';
+
+        dom.aiInsightPanel.classList.toggle('hidden', !state.showEval);
+        if (state.showEval) {
+          dom.aiPulse.className = state.isAiThinking
+            ? 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping'
+            : 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          dom.aiDepthBadge.textContent = state.lastAiInsight.depth > 0 ? `探索深度 ${state.lastAiInsight.depth}` : '探索深度 --';
+          dom.aiStateText.textContent = state.isAiThinking
+            ? `${SHARED_DIFFICULTIES[state.difficulty].label}で計算中`
+            : state.gameOver ? '対局完了' : 'あなたの着手待ち';
+          dom.aiLastMoveText.textContent = state.lastAiInsight.moveLabel || '未着手';
+
+          const sc = state.lastAiInsight.score;
+          if (sc >= 90000) {
+            dom.aiEvalScoreText.textContent = 'AI 詰み読み切り (+∞)';
+            dom.aiEvalScoreText.className = 'font-mono font-extrabold text-amber-300';
+          } else if (sc <= -90000) {
+            dom.aiEvalScoreText.textContent = 'AI 劣勢 (-∞)';
+            dom.aiEvalScoreText.className = 'font-mono font-extrabold text-emerald-400';
+          } else if (sc > 120) {
+            dom.aiEvalScoreText.textContent = `+${sc} (AI優勢)`;
+            dom.aiEvalScoreText.className = 'font-mono font-extrabold text-amber-300';
+          } else if (sc < -120) {
+            dom.aiEvalScoreText.textContent = `${sc} (あなた優勢)`;
+            dom.aiEvalScoreText.className = 'font-mono font-extrabold text-emerald-400';
+          } else {
+            dom.aiEvalScoreText.textContent = `${sc > 0 ? '+' : ''}${sc} (互角)`;
+            dom.aiEvalScoreText.className = 'font-mono font-extrabold text-sky-300';
+          }
+          dom.aiReasoningText.textContent = state.lastAiInsight.reasoning;
+        }
+      }
+
+      function renderStats() {
+        dom.statGames.textContent = String(state.stats.games);
+        dom.statWins.textContent = String(state.stats.wins);
+        dom.statLosses.textContent = String(state.stats.losses);
+        dom.statDraws.textContent = String(state.stats.draws);
+
+        if (state.stats.streak > 0) {
+          dom.streakBadge.textContent = `${state.stats.streak} 連勝中`;
+          dom.streakBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        } else if (state.stats.streak < 0) {
+          dom.streakBadge.textContent = `${Math.abs(state.stats.streak)} 連敗中`;
+          dom.streakBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold bg-red-500/20 text-red-300 border border-red-500/30';
+        } else {
+          dom.streakBadge.textContent = '記録なし';
+          dom.streakBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold bg-slate-800 text-slate-300';
+        }
+      }
+
+      function renderMoveHistory() {
+        dom.moveHistoryCount.textContent = `${state.moveLog.length} 手`;
+        if (state.moveLog.length === 0) {
+          dom.moveHistoryList.innerHTML = '<div class="text-slate-500 text-center py-4">まだ手が指されていません</div>';
+          return;
+        }
+        dom.moveHistoryList.innerHTML = state.moveLog.slice().reverse().map(item => {
+          const badgeColor = item.isHuman
+            ? 'bg-red-500/20 text-red-300 border-red-500/30'
+            : 'bg-amber-400/20 text-amber-300 border-amber-400/30';
+          const actor = item.isHuman ? 'あなた' : 'AI';
+          const timeoutTag = item.wasTimeout ? ' <span class="text-red-400 font-bold">[時間切れ]</span>' : '';
+          return `
+            <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800/80 rounded-lg px-2.5 py-1.5">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-slate-500 w-7">#${item.moveNumber}</span>
+                <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeColor}">${actor}</span>
+              </div>
+              <div class="font-mono text-slate-200 font-bold">${item.text}${timeoutTag}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderAll() {
+        updateDifficultyUI();
+        renderBoard();
+        renderStatusAndInsight();
+        renderStats();
+        renderMoveHistory();
+        dom.undoBtn.disabled = state.isAiThinking || state.history.length === 0;
+      }
+
+      function startTurnTimerIfNeeded() {
+        stopTurnTimer();
+        if (!state.timerEnabled || state.gameOver || state.isAiThinking || state.turn !== state.humanColor || AppRouter.activeApp !== 'chess') {
+          updateTimerUI(15.0);
+          return;
+        }
+        state.timeLeft = 15.0;
+        updateTimerUI(state.timeLeft);
+        state.timerId = setInterval(() => {
+          if (state.gameOver || state.turn !== state.humanColor || state.isAiThinking || AppRouter.activeApp !== 'chess') {
+            stopTurnTimer();
+            return;
+          }
+          state.timeLeft = Math.max(0, +(state.timeLeft - 0.1).toFixed(1));
+          updateTimerUI(state.timeLeft);
+          if (state.timeLeft <= 0) {
+            stopTurnTimer();
+            const legal = generateLegalMoves(state.board, state.humanColor, state.castling, state.enPassant);
+            if (legal.length > 0) {
+              const randMove = legal[Math.floor(Math.random() * legal.length)];
+              executeMove(randMove, true);
+            }
+          }
+        }, 100);
+      }
+
+      function stopTurnTimer() {
+        if (state.timerId) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+        }
+      }
+
+      function updateTimerUI(sec) {
+        dom.timerSecondsText.textContent = `${sec.toFixed(1)}s`;
+        const pct = Math.max(0, Math.min(100, (sec / 15) * 100));
+        dom.timerProgressBar.style.width = `${pct}%`;
+      }
+
+      function toggleRules(forceState) {
+        state.showRules = typeof forceState === 'boolean' ? forceState : !state.showRules;
+        dom.rulesPanel.classList.toggle('hidden', !state.showRules);
+        dom.rulesToggleBtn.textContent = state.showRules ? '📖 ルール説明：表示中' : '📖 ルール説明を見る';
+      }
+
+      function bindEvents() {
+        dom.resetBtn.addEventListener('click', resetMatch);
+        dom.undoBtn.addEventListener('click', handleUndo);
+
+        dom.diffEasyBtn.addEventListener('click', () => { state.difficulty = 'easy'; resetMatch(); });
+        dom.diffNormalBtn.addEventListener('click', () => { state.difficulty = 'normal'; resetMatch(); });
+        dom.diffHardBtn.addEventListener('click', () => { state.difficulty = 'hard'; resetMatch(); });
+        dom.diffImpossibleBtn.addEventListener('click', () => { state.difficulty = 'impossible'; resetMatch(); });
+
+        dom.rulesToggleBtn.addEventListener('click', () => toggleRules());
+        dom.rulesCloseBtn.addEventListener('click', () => toggleRules(false));
+
+        dom.timerToggleBtn.addEventListener('click', () => {
+          state.timerEnabled = !state.timerEnabled;
+          if (state.timerEnabled) {
+            dom.timerDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+            dom.timerLabel.textContent = 'ON（15秒制限）';
+            dom.timerBarContainer.classList.remove('hidden');
+            startTurnTimerIfNeeded();
+          } else {
+            dom.timerDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+            dom.timerLabel.textContent = 'OFF（無制限特訓）';
+            dom.timerBarContainer.classList.add('hidden');
+            stopTurnTimer();
+          }
+        });
+
+        dom.starterToggleBtn.addEventListener('click', () => {
+          state.humanColor = state.humanColor === WHITE ? BLACK : WHITE;
+          dom.starterToggleBtn.textContent = state.humanColor === WHITE ? '先手（白・あなた）' : '後手（黒・AI先手）';
+          resetMatch();
+        });
+
+        dom.evalVisibilityBtn.addEventListener('click', () => {
+          state.showEval = !state.showEval;
+          dom.evalVisibilityBtn.textContent = state.showEval ? '思考解析：ON' : '思考解析：OFF';
+          renderStatusAndInsight();
+        });
+
+        dom.resetStatsBtn.addEventListener('click', () => {
+          state.stats = { games: 0, wins: 0, losses: 0, draws: 0, streak: 0 };
+          saveStats();
+          renderStats();
+        });
+
+        dom.promoOverlay.querySelectorAll('button[data-promo]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!state.pendingPromotion) return;
+            const chosenType = btn.dataset.promo;
+            const move = state.pendingPromotion.moves.find(m => m.promotion === chosenType);
+            if (move) {
+              stopTurnTimer();
+              executeMove(move, false);
+            }
+          });
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (AppRouter.activeApp !== 'chess') return;
+          if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+          if (e.key.toLowerCase() === 'z') handleUndo();
+          else if (e.key.toLowerCase() === 'r') resetMatch();
+        });
+      }
+
+      // 初期化
+      state.board = createInitialBoard();
+      buildBoardDOM();
+      bindEvents();
+      renderAll();
+
+      return {
+        onEnter() {
+          renderAll();
+          if (state.turn === getAiColor() && !state.gameOver && !state.isAiThinking) {
+            scheduleAiTurn();
+          } else {
+            startTurnTimerIfNeeded();
+          }
+        },
+        pauseBackgroundTimers() {
+          stopTurnTimer();
+          clearTimeout(state.aiTimeoutId);
+          state.isAiThinking = false;
+        }
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * CONNECT 4 特訓道場 モジュール（ミニゲーム.txt の全機能をそのまま搭載）
+     * =========================================================================
+     */
+    window.C4Dojo = (() => {
+      const ROWS = 6;
+      const COLS = 7;
+      const EMPTY = 0;
+      const HUMAN = 1;
+      const AI = 2;
+      const WIN_SCORE = 100000000;
+      const TT_EXACT = 0;
+      const TT_LOWERBOUND = 1;
+      const TT_UPPERBOUND = 2;
+      const MOVE_ORDER = [3, 2, 4, 1, 5, 0, 6];
+
+      const C4_DIFF_PARAMS = {
+        easy:       { maxDepth: 2, timeBudgetMs: 120,  blunderChance: 0.45, blockImmediateChance: 0.78, evalNoise: 45, useIterativeDeepening: false },
+        normal:     { maxDepth: 4, timeBudgetMs: 250,  blunderChance: 0.16, blockImmediateChance: 0.96, evalNoise: 18, useIterativeDeepening: false },
+        hard:       { maxDepth: 4, timeBudgetMs: 360,  blunderChance: 0.08, blockImmediateChance: 1.0,  evalNoise: 32, useIterativeDeepening: false },
+        impossible: { maxDepth: 8, timeBudgetMs: 1350, blunderChance: 0.0,  blockImmediateChance: 1.0,  evalNoise: 0,  useIterativeDeepening: true  },
+      };
+
+      const state = {
+        board: Array.from({ length: ROWS }, () => Array(COLS).fill(EMPTY)),
+        currentTurn: HUMAN,
+        humanStarts: true,
+        difficulty: 'impossible',
+        gameOver: false,
+        winner: null,
+        winningCells: [],
+        lastMove: null,
+        history: [],
+        moveLog: [],
+        isAiThinking: false,
+        showEval: true,
+        timerEnabled: false,
+        timeLeft: 15.0,
+        timerId: null,
+        aiTimeoutId: null,
+        lastAiInsight: {
+          col: null,
+          score: 0,
+          depth: 0,
+          nodes: 0,
+          reasoning: '中央列（4列目）を軸に、縦・横・斜めの同時脅威（ダブルスレット）と相手のリーチ阻止を計算します。'
+        },
+        stats: loadStats()
+      };
+
+      let transpositionTable = new Map();
+
+      const dom = {
+        headerModeSub: document.getElementById('headerModeSub'),
+        difficultyDescText: document.getElementById('difficultyDescText'),
+        diffEasyBtn: document.getElementById('diffEasyBtn'),
+        diffNormalBtn: document.getElementById('diffNormalBtn'),
+        diffHardBtn: document.getElementById('diffHardBtn'),
+        diffImpossibleBtn: document.getElementById('diffImpossibleBtn'),
+        aiNameLabel: document.getElementById('aiNameLabel'),
+        boardGrid: document.getElementById('boardGrid'),
+        columnClickLayer: document.getElementById('columnClickLayer'),
+        hoverPreviewRow: document.getElementById('hoverPreviewRow'),
+        turnCountLabel: document.getElementById('turnCountLabel'),
+        statusHeadline: document.getElementById('statusHeadline'),
+        youCard: document.getElementById('youCard'),
+        aiCard: document.getElementById('aiCard'),
+        youTurnBadge: document.getElementById('youTurnBadge'),
+        aiTurnBadge: document.getElementById('aiTurnBadge'),
+        undoBtn: document.getElementById('undoBtn'),
+        resetBtn: document.getElementById('resetBtn'),
+        timerToggleBtn: document.getElementById('timerToggleBtn'),
+        timerStatusDot: document.getElementById('timerStatusDot'),
+        timerToggleLabel: document.getElementById('timerToggleLabel'),
+        timerBarContainer: document.getElementById('timerBarContainer'),
+        timerSecondsText: document.getElementById('timerSecondsText'),
+        timerProgressBar: document.getElementById('timerProgressBar'),
+        starterToggleBtn: document.getElementById('starterToggleBtn'),
+        evalVisibilityBtn: document.getElementById('evalVisibilityBtn'),
+        aiInsightPanel: document.getElementById('aiInsightPanel'),
+        aiThinkingPulse: document.getElementById('aiThinkingPulse'),
+        aiDepthBadge: document.getElementById('aiDepthBadge'),
+        aiStateText: document.getElementById('aiStateText'),
+        aiLastMoveText: document.getElementById('aiLastMoveText'),
+        aiEvalScoreText: document.getElementById('aiEvalScoreText'),
+        aiReasoningText: document.getElementById('aiReasoningText'),
+        moveHistoryList: document.getElementById('moveHistoryList'),
+        moveHistoryCount: document.getElementById('moveHistoryCount'),
+        statGames: document.getElementById('statGames'),
+        statWins: document.getElementById('statWins'),
+        statLosses: document.getElementById('statLosses'),
+        statDraws: document.getElementById('statDraws'),
+        streakBadge: document.getElementById('streakBadge'),
+        resetStatsBtn: document.getElementById('resetStatsBtn'),
+      };
+
+      function createEmptyBoard() { return Array.from({ length: ROWS }, () => Array(COLS).fill(EMPTY)); }
+      function cloneBoard(board) { return board.map(row => row.slice()); }
+
+      function loadStats() {
+        try {
+          const raw = localStorage.getItem('connect4_dojo_4diff_stats_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              games: Number(parsed.games) || 0,
+              wins: Number(parsed.wins) || 0,
+              losses: Number(parsed.losses) || 0,
+              draws: Number(parsed.draws) || 0,
+              streak: Number(parsed.streak) || 0,
+            };
+          }
+        } catch (e) {}
+        return { games: 0, wins: 0, losses: 0, draws: 0, streak: 0 };
+      }
+
+      function saveStats() {
+        try { localStorage.setItem('connect4_dojo_4diff_stats_v1', JSON.stringify(state.stats)); } catch (e) {}
+      }
+
+      function initBoardDOM() {
+        dom.boardGrid.innerHTML = '';
+        dom.columnClickLayer.innerHTML = '';
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const cell = document.createElement('div');
+            cell.className = 'aspect-square rounded-full slot-well relative flex items-center justify-center p-0.5 sm:p-1';
+            dom.boardGrid.appendChild(cell);
+          }
+        }
+
+        for (let c = 0; c < COLS; c++) {
+          const colBtn = document.createElement('button');
+          colBtn.type = 'button';
+          colBtn.setAttribute('aria-label', `${c + 1}列目にコマを落とす`);
+          colBtn.className = 'h-full w-full rounded-xl transition hover:bg-white/10 active:bg-white/15 focus:outline-none cursor-pointer';
+          colBtn.addEventListener('mouseenter', () => setPreviewCol(c));
+          colBtn.addEventListener('mouseleave', () => clearPreviewCol());
+          colBtn.addEventListener('click', () => handleHumanColumnClick(c));
+          dom.columnClickLayer.appendChild(colBtn);
+        }
+      }
+
+      function setPreviewCol(col) {
+        if (state.gameOver || state.isAiThinking || state.currentTurn !== HUMAN || getAvailableRow(state.board, col) === -1) {
+          clearPreviewCol();
+          return;
+        }
+        const children = dom.hoverPreviewRow.children;
+        for (let i = 0; i < COLS; i++) {
+          const disc = children[i]?.firstElementChild;
+          if (disc) {
+            disc.classList.toggle('opacity-0', i !== col);
+            disc.classList.toggle('opacity-95', i === col);
+          }
+        }
+      }
+
+      function clearPreviewCol() {
+        const children = dom.hoverPreviewRow.children;
+        for (let i = 0; i < COLS; i++) {
+          const disc = children[i]?.firstElementChild;
+          if (disc) {
+            disc.classList.add('opacity-0');
+            disc.classList.remove('opacity-95');
+          }
+        }
+      }
+
+      function getAvailableRow(board, col) {
+        if (col < 0 || col >= COLS) return -1;
+        for (let r = ROWS - 1; r >= 0; r--) {
+          if (board[r][col] === EMPTY) return r;
+        }
+        return -1;
+      }
+
+      function checkWinner(board) {
+        const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const player = board[r][c];
+            if (player === EMPTY) continue;
+            for (const [dr, dc] of directions) {
+              const cells = [{ r, c }];
+              let nr = r + dr, nc = c + dc;
+              while (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && board[nr][nc] === player) {
+                cells.push({ r: nr, c: nc });
+                if (cells.length === 4) return { winner: player, cells };
+                nr += dr; nc += dc;
+              }
+            }
+          }
+        }
+        for (let c = 0; c < COLS; c++) {
+          if (board[0][c] === EMPTY) return null;
+        }
         return { winner: 'DRAW', cells: [] };
       }
-      return null;
-    }
 
-    /**
-     * プレイヤーの列クリック/タップ処理
-     */
-    function handleHumanColumnClick(col) {
-      if (state.gameOver || state.isAiThinking || state.currentTurn !== HUMAN) return;
-      const row = getAvailableRow(state.board, col);
-      if (row === -1) return;
-
-      clearPreviewCol();
-      stopTurnTimer();
-      executeMove(row, col, HUMAN, false);
-    }
-
-    /**
-     * コマを実際に盤面に落とし、状態遷移と次手スケジュールを行う
-     */
-    function executeMove(row, col, player, wasTimeout = false) {
-      if (state.gameOver) return;
-      if (state.board[row][col] !== EMPTY) return;
-
-      state.history.push({
-        board: cloneBoard(state.board),
-        currentTurn: state.currentTurn,
-        lastMove: state.lastMove ? { ...state.lastMove } : null,
-        moveLog: state.moveLog.map(item => ({ ...item })),
-        aiInsight: { ...state.lastAiInsight },
-      });
-
-      state.board[row][col] = player;
-      state.lastMove = { r: row, c: col, player };
-      const moveNumber = state.moveLog.length + 1;
-      state.moveLog.push({
-        moveNumber,
-        player,
-        col: col + 1,
-        rowFromBottom: ROWS - row,
-        wasTimeout,
-      });
-
-      const outcome = checkWinner(state.board);
-      if (outcome) {
-        state.gameOver = true;
-        state.winner = outcome.winner;
-        state.winningCells = outcome.cells;
-        state.isAiThinking = false;
-        recordMatchResult(outcome.winner);
-        renderAll(true);
-        return;
+      function handleHumanColumnClick(col) {
+        if (state.gameOver || state.isAiThinking || state.currentTurn !== HUMAN) return;
+        const row = getAvailableRow(state.board, col);
+        if (row === -1) return;
+        clearPreviewCol();
+        stopTurnTimer();
+        executeMove(row, col, HUMAN, false);
       }
 
-      state.currentTurn = player === HUMAN ? AI : HUMAN;
-      renderAll(true);
+      function executeMove(row, col, player, wasTimeout = false) {
+        if (state.gameOver || state.board[row][col] !== EMPTY) return;
 
-      if (state.currentTurn === AI) {
-        scheduleAiTurn();
-      } else {
-        startTurnTimerIfNeeded();
-      }
-    }
+        state.history.push({
+          board: cloneBoard(state.board),
+          currentTurn: state.currentTurn,
+          lastMove: state.lastMove ? { ...state.lastMove } : null,
+          moveLog: state.moveLog.map(item => ({ ...item })),
+          aiInsight: { ...state.lastAiInsight },
+        });
 
-    /**
-     * 対局終了時の戦績反映
-     */
-    function recordMatchResult(winner) {
-      state.stats.games += 1;
-      if (winner === HUMAN) {
-        state.stats.wins += 1;
-        state.stats.streak = state.stats.streak > 0 ? state.stats.streak + 1 : 1;
-      } else if (winner === AI) {
-        state.stats.losses += 1;
-        state.stats.streak = state.stats.streak < 0 ? state.stats.streak - 1 : -1;
-      } else {
-        state.stats.draws += 1;
-        state.stats.streak = 0;
-      }
-      saveStats();
-    }
+        state.board[row][col] = player;
+        state.lastMove = { r: row, c: col, player };
+        state.moveLog.push({
+          moveNumber: state.moveLog.length + 1,
+          player,
+          col: col + 1,
+          rowFromBottom: ROWS - row,
+          wasTimeout,
+        });
 
-    /**
-     * AIの思考を非同期スケジュール
-     */
-    function scheduleAiTurn() {
-      clearTimeout(state.aiTimeoutId);
-      state.isAiThinking = true;
-      renderStatusAndInsight();
-
-      const delay = state.difficulty === 'easy' ? 180 : 140;
-      state.aiTimeoutId = setTimeout(() => {
-        if (state.gameOver || state.currentTurn !== AI) {
+        const outcome = checkWinner(state.board);
+        if (outcome) {
+          state.gameOver = true;
+          state.winner = outcome.winner;
+          state.winningCells = outcome.cells;
           state.isAiThinking = false;
-          renderStatusAndInsight();
+          recordMatchResult(outcome.winner);
+          renderAll(true);
           return;
         }
 
-        const aiResult = computeBestMoveForAI(state.board, state.difficulty);
-        state.lastAiInsight = {
-          col: aiResult.col,
-          score: aiResult.score,
-          depth: aiResult.depth,
-          nodes: aiResult.nodes,
-          reasoning: aiResult.reasoning,
-        };
+        state.currentTurn = player === HUMAN ? AI : HUMAN;
+        renderAll(true);
 
-        state.isAiThinking = false;
-        const targetRow = getAvailableRow(state.board, aiResult.col);
-        if (targetRow !== -1) {
-          executeMove(targetRow, aiResult.col, AI, false);
+        if (state.currentTurn === AI) scheduleAiTurn();
+        else startTurnTimerIfNeeded();
+      }
+
+      function recordMatchResult(winner) {
+        state.stats.games += 1;
+        if (winner === HUMAN) {
+          state.stats.wins += 1;
+          state.stats.streak = state.stats.streak > 0 ? state.stats.streak + 1 : 1;
+        } else if (winner === AI) {
+          state.stats.losses += 1;
+          state.stats.streak = state.stats.streak < 0 ? state.stats.streak - 1 : -1;
+        } else {
+          state.stats.draws += 1;
+          state.stats.streak = 0;
         }
-      }, delay);
-    }
-
-    /**
-     * =========================================================================
-     * 4段階難易度対応 AI エンジン
-     * =========================================================================
-     */
-    function computeBestMoveForAI(board, difficultyKey) {
-      const cfg = DIFFICULTY_CONFIG[difficultyKey] || DIFFICULTY_CONFIG.impossible;
-      const validCols = MOVE_ORDER.filter(c => getAvailableRow(board, c) !== -1);
-
-      if (validCols.length === 0) {
-        return { col: 3, score: 0, depth: 0, nodes: 0, reasoning: '打てる手がありません。' };
+        saveStats();
       }
 
-      // 1. 即時勝利手があれば即決（イージーでも勝ち筋があれば決める）
-      for (const col of validCols) {
-        const r = getAvailableRow(board, col);
-        board[r][col] = AI;
-        const win = checkWinner(board);
-        board[r][col] = EMPTY;
-        if (win && win.winner === AI) {
-          return {
-            col,
-            score: WIN_SCORE,
-            depth: 1,
-            nodes: 1,
-            reasoning: `${col + 1}列目に落として4目並べ完成！勝利を確定させました。`
-          };
-        }
-      }
+      function scheduleAiTurn() {
+        clearTimeout(state.aiTimeoutId);
+        state.isAiThinking = true;
+        renderStatusAndInsight();
 
-      // 2. 相手の即時勝利手（リーチ）へのブロック判定
-      const immediateThreats = [];
-      for (const col of validCols) {
-        const r = getAvailableRow(board, col);
-        board[r][col] = HUMAN;
-        const win = checkWinner(board);
-        board[r][col] = EMPTY;
-        if (win && win.winner === HUMAN) {
-          immediateThreats.push(col);
-        }
-      }
-
-      if (immediateThreats.length > 0 && Math.random() < cfg.blockImmediateChance) {
-        const blockCol = immediateThreats[0];
-        return {
-          col: blockCol,
-          score: 50000,
-          depth: 1,
-          nodes: immediateThreats.length,
-          reasoning: `あなたの${blockCol + 1}列目の勝ち筋をブロックしました。`
-        };
-      }
-
-      const emptyCount = countEmptyCells(board);
-      const placedCount = ROWS * COLS - emptyCount;
-
-      // インポッシブル／ハードの初手は中央4列目を優先
-      if ((difficultyKey === 'impossible' || difficultyKey === 'hard') && placedCount <= 1 && getAvailableRow(board, 3) !== -1) {
-        return {
-          col: 3,
-          score: 140,
-          depth: 1,
-          nodes: 1,
-          reasoning: `【${cfg.label}】中央4列目を確保し、縦・横・斜めの複数ラインを制圧します。`
-        };
-      }
-
-      let maxDepth = cfg.maxDepth;
-      if (difficultyKey === 'impossible') {
-        if (emptyCount <= 14) maxDepth += 2;
-        if (emptyCount <= 10) maxDepth += 2;
-      } else if (difficultyKey === 'hard') {
-        // ハードは終盤でも読みを伸ばしすぎず、ギリギリ攻略できる深さに抑える
-        if (emptyCount <= 8) maxDepth += 1;
-      }
-      maxDepth = Math.min(maxDepth, emptyCount);
-
-      transpositionTable = new Map();
-      let totalNodes = 0;
-      let bestMove = validCols[0];
-      let bestScore = -Infinity;
-      let reachedDepth = 1;
-
-      const startTime = performance.now();
-
-      if (cfg.useIterativeDeepening) {
-        for (let depth = 1; depth <= maxDepth; depth++) {
-          if (depth > 1 && performance.now() - startTime > cfg.timeBudgetMs) {
-            break;
+        const delay = state.difficulty === 'easy' ? 180 : 140;
+        state.aiTimeoutId = setTimeout(() => {
+          if (state.gameOver || state.currentTurn !== AI) {
+            state.isAiThinking = false;
+            renderStatusAndInsight();
+            return;
           }
-          const searchResult = searchRoot(board, depth, totalNodes, cfg.evalNoise);
+          const aiResult = computeBestMoveForAI(state.board, state.difficulty);
+          state.lastAiInsight = {
+            col: aiResult.col,
+            score: aiResult.score,
+            depth: aiResult.depth,
+            nodes: aiResult.nodes,
+            reasoning: aiResult.reasoning,
+          };
+          state.isAiThinking = false;
+          const targetRow = getAvailableRow(state.board, aiResult.col);
+          if (targetRow !== -1) executeMove(targetRow, aiResult.col, AI, false);
+        }, delay);
+      }
+
+      function computeBestMoveForAI(board, difficultyKey) {
+        const cfg = C4_DIFF_PARAMS[difficultyKey] || C4_DIFF_PARAMS.impossible;
+        const meta = SHARED_DIFFICULTIES[difficultyKey];
+        const validCols = MOVE_ORDER.filter(c => getAvailableRow(board, c) !== -1);
+        if (validCols.length === 0) return { col: 3, score: 0, depth: 0, nodes: 0, reasoning: '打てる手がありません。' };
+
+        for (const col of validCols) {
+          const r = getAvailableRow(board, col);
+          board[r][col] = AI;
+          const win = checkWinner(board);
+          board[r][col] = EMPTY;
+          if (win && win.winner === AI) {
+            return { col, score: WIN_SCORE, depth: 1, nodes: 1, reasoning: `${col + 1}列目に落として4目並べ完成！勝利を確定させました。` };
+          }
+        }
+
+        const immediateThreats = [];
+        for (const col of validCols) {
+          const r = getAvailableRow(board, col);
+          board[r][col] = HUMAN;
+          const win = checkWinner(board);
+          board[r][col] = EMPTY;
+          if (win && win.winner === HUMAN) immediateThreats.push(col);
+        }
+
+        if (immediateThreats.length > 0 && Math.random() < cfg.blockImmediateChance) {
+          const blockCol = immediateThreats[0];
+          return { col: blockCol, score: 50000, depth: 1, nodes: immediateThreats.length, reasoning: `あなたの${blockCol + 1}列目の勝ち筋をブロックしました。` };
+        }
+
+        let emptyCount = 0;
+        for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (board[r][c] === EMPTY) emptyCount++;
+        const placedCount = ROWS * COLS - emptyCount;
+
+        if ((difficultyKey === 'impossible' || difficultyKey === 'hard') && placedCount <= 1 && getAvailableRow(board, 3) !== -1) {
+          return { col: 3, score: 140, depth: 1, nodes: 1, reasoning: `【${meta.label}】中央4列目を確保し、縦・横・斜めの複数ラインを制圧します。` };
+        }
+
+        let maxDepth = cfg.maxDepth;
+        if (difficultyKey === 'impossible') {
+          if (emptyCount <= 14) maxDepth += 2;
+          if (emptyCount <= 10) maxDepth += 2;
+        } else if (difficultyKey === 'hard' && emptyCount <= 8) {
+          maxDepth += 1;
+        }
+        maxDepth = Math.min(maxDepth, emptyCount);
+
+        transpositionTable = new Map();
+        let totalNodes = 0, bestMove = validCols[0], bestScore = -Infinity, reachedDepth = 1;
+        const startTime = performance.now();
+
+        if (cfg.useIterativeDeepening) {
+          for (let depth = 1; depth <= maxDepth; depth++) {
+            if (depth > 1 && performance.now() - startTime > cfg.timeBudgetMs) break;
+            const searchResult = searchRoot(board, depth, totalNodes, cfg.evalNoise);
+            totalNodes = searchResult.nodes;
+            bestMove = searchResult.col;
+            bestScore = searchResult.score;
+            reachedDepth = depth;
+            if (bestScore >= WIN_SCORE - 1000) break;
+          }
+        } else {
+          const searchResult = searchRoot(board, maxDepth, totalNodes, cfg.evalNoise);
           totalNodes = searchResult.nodes;
           bestMove = searchResult.col;
           bestScore = searchResult.score;
-          reachedDepth = depth;
-
-          if (bestScore >= WIN_SCORE - 1000) {
-            break;
-          }
+          reachedDepth = maxDepth;
         }
-      } else {
-        const searchResult = searchRoot(board, maxDepth, totalNodes, cfg.evalNoise);
-        totalNodes = searchResult.nodes;
-        bestMove = searchResult.col;
-        bestScore = searchResult.score;
-        reachedDepth = maxDepth;
-      }
 
-      // イージー／ノーマル／ハードで設定された確率に応じて少し甘い手も混ぜる
-      if (cfg.blunderChance > 0 && validCols.length > 1 && Math.random() < cfg.blunderChance) {
-        const candidateCols = validCols.filter(c => {
-          const r = getAvailableRow(board, c);
-          board[r][c] = HUMAN;
-          const humanWinsNext = checkWinner(board)?.winner === HUMAN;
-          board[r][c] = EMPTY;
-          return !humanWinsNext;
-        });
-        const pool = candidateCols.length > 0 ? candidateCols : validCols;
-        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        if (cfg.blunderChance > 0 && validCols.length > 1 && Math.random() < cfg.blunderChance) {
+          const candidateCols = validCols.filter(c => {
+            const r = getAvailableRow(board, c);
+            board[r][c] = HUMAN;
+            const humanWinsNext = checkWinner(board)?.winner === HUMAN;
+            board[r][c] = EMPTY;
+            return !humanWinsNext;
+          });
+          const pool = candidateCols.length > 0 ? candidateCols : validCols;
+          const chosen = pool[Math.floor(Math.random() * pool.length)];
+          return {
+            col: chosen,
+            score: Math.round(bestScore * 0.4),
+            depth: reachedDepth,
+            nodes: totalNodes,
+            reasoning: `【${meta.label}】${chosen + 1}列目を選択。少し隙のある手なので、チャンスを見逃さず攻め込みましょう。`
+          };
+        }
+
         return {
-          col: chosen,
-          score: Math.round(bestScore * 0.4),
+          col: bestMove,
+          score: bestScore,
           depth: reachedDepth,
           nodes: totalNodes,
-          reasoning: difficultyKey === 'hard'
-            ? `【${cfg.label}】${chosen + 1}列目を選択。少し重心が偏った隙があるので、チャンスを見逃さず攻め込みましょう。`
-            : `【${cfg.label}】${chosen + 1}列目を選択。あえて少し柔軟な手を打っているので、攻めの形を作ってみましょう。`
+          reasoning: `【${meta.label}】${bestMove + 1}列目を選択。ライン効率と中央の主導権を計算しました。`,
         };
       }
 
-      const reasoning = buildAiReasoning(board, bestMove, bestScore, difficultyKey);
-      return {
-        col: bestMove,
-        score: bestScore,
-        depth: reachedDepth,
-        nodes: totalNodes,
-        reasoning,
-      };
-    }
-
-    /**
-     * ルート階層での探索
-     */
-    function searchRoot(board, depth, initialNodes, evalNoise = 0) {
-      let nodes = initialNodes;
-      let alpha = -Infinity;
-      const beta = Infinity;
-      let bestCol = MOVE_ORDER.find(c => getAvailableRow(board, c) !== -1);
-      let bestScore = -Infinity;
-
-      const orderedCols = orderMoves(board, AI);
-
-      for (const col of orderedCols) {
-        const row = getAvailableRow(board, col);
-        if (row === -1) continue;
-
-        board[row][col] = AI;
-        nodes += 1;
-        let score = -alphaBeta(board, depth - 1, -beta, -alpha, HUMAN);
-        if (evalNoise > 0 && Math.abs(score) < WIN_SCORE - 10000) {
-          score += (Math.random() * 2 - 1) * evalNoise;
+      function searchRoot(board, depth, initialNodes, evalNoise = 0) {
+        let nodes = initialNodes, alpha = -Infinity, bestCol = MOVE_ORDER.find(c => getAvailableRow(board, c) !== -1), bestScore = -Infinity;
+        for (const col of orderMoves(board, AI)) {
+          const row = getAvailableRow(board, col);
+          if (row === -1) continue;
+          board[row][col] = AI;
+          nodes += 1;
+          let score = -alphaBeta(board, depth - 1, -Infinity, -alpha, HUMAN);
+          if (evalNoise > 0 && Math.abs(score) < WIN_SCORE - 10000) score += (Math.random() * 2 - 1) * evalNoise;
+          board[row][col] = EMPTY;
+          if (score > bestScore) { bestScore = score; bestCol = col; }
+          if (score > alpha) alpha = score;
         }
-        board[row][col] = EMPTY;
+        return { col: bestCol, score: Math.round(bestScore), nodes };
+      }
 
-        if (score > bestScore) {
-          bestScore = score;
-          bestCol = col;
+      function alphaBeta(board, depth, alpha, beta, turnPlayer) {
+        const alphaOrig = alpha;
+        let hashKey = turnPlayer === AI ? 'A:' : 'H:';
+        for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) hashKey += board[r][c];
+
+        const ttEntry = transpositionTable.get(hashKey);
+        if (ttEntry && ttEntry.depth >= depth) {
+          if (ttEntry.flag === TT_EXACT) return ttEntry.score;
+          if (ttEntry.flag === TT_LOWERBOUND) alpha = Math.max(alpha, ttEntry.score);
+          else if (ttEntry.flag === TT_UPPERBOUND) beta = Math.min(beta, ttEntry.score);
+          if (alpha >= beta) return ttEntry.score;
         }
-        if (score > alpha) {
-          alpha = score;
+
+        const outcome = checkWinner(board);
+        if (outcome) {
+          if (outcome.winner === 'DRAW') return 0;
+          return outcome.winner === turnPlayer ? (WIN_SCORE - (12 - depth) * 1000) : -(WIN_SCORE - (12 - depth) * 1000);
         }
-      }
 
-      return { col: bestCol, score: Math.round(bestScore), nodes };
-    }
-
-    /**
-     * ネガマックス形式の Alpha-Beta 探索 + 置換表
-     */
-    function alphaBeta(board, depth, alpha, beta, turnPlayer) {
-      const alphaOrig = alpha;
-      const hashKey = computeBoardHash(board, turnPlayer);
-      const ttEntry = transpositionTable.get(hashKey);
-
-      if (ttEntry && ttEntry.depth >= depth) {
-        if (ttEntry.flag === TT_EXACT) return ttEntry.score;
-        if (ttEntry.flag === TT_LOWERBOUND) alpha = Math.max(alpha, ttEntry.score);
-        else if (ttEntry.flag === TT_UPPERBOUND) beta = Math.min(beta, ttEntry.score);
-        if (alpha >= beta) return ttEntry.score;
-      }
-
-      const outcome = checkWinner(board);
-      if (outcome) {
-        if (outcome.winner === 'DRAW') return 0;
-        const wonByCurrent = outcome.winner === turnPlayer;
-        return wonByCurrent ? (WIN_SCORE - (12 - depth) * 1000) : -(WIN_SCORE - (12 - depth) * 1000);
-      }
-
-      if (depth === 0) {
-        const rawEval = evaluateBoardForAI(board);
-        return turnPlayer === AI ? rawEval : -rawEval;
-      }
-
-      const orderedCols = orderMoves(board, turnPlayer);
-      let maxScore = -Infinity;
-      const nextPlayer = turnPlayer === AI ? HUMAN : AI;
-
-      for (const col of orderedCols) {
-        const row = getAvailableRow(board, col);
-        if (row === -1) continue;
-
-        board[row][col] = turnPlayer;
-        const score = -alphaBeta(board, depth - 1, -beta, -alpha, nextPlayer);
-        board[row][col] = EMPTY;
-
-        if (score > maxScore) {
-          maxScore = score;
+        if (depth === 0) {
+          const rawEval = evaluateBoardForAI(board);
+          return turnPlayer === AI ? rawEval : -rawEval;
         }
-        if (score > alpha) {
-          alpha = score;
+
+        let maxScore = -Infinity;
+        const nextPlayer = turnPlayer === AI ? HUMAN : AI;
+        for (const col of orderMoves(board, turnPlayer)) {
+          const row = getAvailableRow(board, col);
+          if (row === -1) continue;
+          board[row][col] = turnPlayer;
+          const score = -alphaBeta(board, depth - 1, -beta, -alpha, nextPlayer);
+          board[row][col] = EMPTY;
+          if (score > maxScore) maxScore = score;
+          if (score > alpha) alpha = score;
+          if (alpha >= beta) break;
         }
-        if (alpha >= beta) {
-          break;
+
+        let flag = TT_EXACT;
+        if (maxScore <= alphaOrig) flag = TT_UPPERBOUND;
+        else if (maxScore >= beta) flag = TT_LOWERBOUND;
+        if (transpositionTable.size > 120000) transpositionTable.clear();
+        transpositionTable.set(hashKey, { depth, score: maxScore, flag });
+        return maxScore;
+      }
+
+      function orderMoves(board, player) {
+        const opponent = player === AI ? HUMAN : AI;
+        const scoredCols = [];
+        for (const col of MOVE_ORDER) {
+          const row = getAvailableRow(board, col);
+          if (row === -1) continue;
+          let priority = (3 - Math.abs(3 - col)) * 15;
+          board[row][col] = player;
+          if (checkWinner(board)?.winner === player) priority += 100000;
+          board[row][col] = EMPTY;
+          board[row][col] = opponent;
+          if (checkWinner(board)?.winner === opponent) priority += 50000;
+          board[row][col] = EMPTY;
+          scoredCols.push({ col, priority });
         }
+        scoredCols.sort((a, b) => b.priority - a.priority);
+        return scoredCols.map(item => item.col);
       }
 
-      let flag = TT_EXACT;
-      if (maxScore <= alphaOrig) flag = TT_UPPERBOUND;
-      else if (maxScore >= beta) flag = TT_LOWERBOUND;
-
-      if (transpositionTable.size > 120000) {
-        transpositionTable.clear();
-      }
-      transpositionTable.set(hashKey, { depth, score: maxScore, flag });
-
-      return maxScore;
-    }
-
-    /**
-     * 手の並び替え：即時勝ち・相手の即時勝ちブロック・中央列を優先
-     */
-    function orderMoves(board, player) {
-      const opponent = player === AI ? HUMAN : AI;
-      const scoredCols = [];
-
-      for (const col of MOVE_ORDER) {
-        const row = getAvailableRow(board, col);
-        if (row === -1) continue;
-
-        let priority = (3 - Math.abs(3 - col)) * 15;
-
-        board[row][col] = player;
-        if (checkWinner(board)?.winner === player) {
-          priority += 100000;
+      function evaluateBoardForAI(board) {
+        let score = 0;
+        for (let r = 0; r < ROWS; r++) {
+          if (board[r][3] === AI) score += 18;
+          else if (board[r][3] === HUMAN) score -= 16;
         }
-        board[row][col] = EMPTY;
+        for (let r = 0; r < ROWS; r++) for (let c = 0; c <= COLS - 4; c++) score += scoreWindow([board[r][c], board[r][c+1], board[r][c+2], board[r][c+3]]);
+        for (let c = 0; c < COLS; c++) for (let r = 0; r <= ROWS - 4; r++) score += scoreWindow([board[r][c], board[r+1][c], board[r+2][c], board[r+3][c]]);
+        for (let r = 0; r <= ROWS - 4; r++) for (let c = 0; c <= COLS - 4; c++) score += scoreWindow([board[r][c], board[r+1][c+1], board[r+2][c+2], board[r+3][c+3]]);
+        for (let r = 3; r < ROWS; r++) for (let c = 0; c <= COLS - 4; c++) score += scoreWindow([board[r][c], board[r-1][c+1], board[r-2][c+2], board[r-3][c+3]]);
+        return score;
+      }
 
-        board[row][col] = opponent;
-        if (checkWinner(board)?.winner === opponent) {
-          priority += 50000;
+      function scoreWindow(w) {
+        let ai = 0, hu = 0, em = 0;
+        for (let i = 0; i < 4; i++) { if (w[i] === AI) ai++; else if (w[i] === HUMAN) hu++; else em++; }
+        if (ai > 0 && hu > 0) return 0;
+        if (ai === 4) return 100000;
+        if (hu === 4) return -100000;
+        if (ai === 3 && em === 1) return 140;
+        if (ai === 2 && em === 2) return 22;
+        if (hu === 3 && em === 1) return -175;
+        if (hu === 2 && em === 2) return -20;
+        return 0;
+      }
+
+      function handleUndoMove() {
+        if (state.isAiThinking || state.history.length === 0) return;
+        stopTurnTimer();
+        clearTimeout(state.aiTimeoutId);
+        if (state.gameOver && state.winner) {
+          if (state.stats.games > 0) state.stats.games -= 1;
+          if (state.winner === HUMAN && state.stats.wins > 0) state.stats.wins -= 1;
+          else if (state.winner === AI && state.stats.losses > 0) state.stats.losses -= 1;
+          else if (state.winner === 'DRAW' && state.stats.draws > 0) state.stats.draws -= 1;
+          state.stats.streak = 0;
+          saveStats();
         }
-        board[row][col] = EMPTY;
-
-        scoredCols.push({ col, priority });
-      }
-
-      scoredCols.sort((a, b) => b.priority - a.priority);
-      return scoredCols.map(item => item.col);
-    }
-
-    /**
-     * 盤面ハッシュ生成
-     */
-    function computeBoardHash(board, turnPlayer) {
-      let str = turnPlayer === AI ? 'A:' : 'H:';
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          str += board[r][c];
+        let targetSnapshot = state.history.pop();
+        while (targetSnapshot && targetSnapshot.currentTurn !== HUMAN && state.history.length > 0) {
+          targetSnapshot = state.history.pop();
         }
-      }
-      return str;
-    }
-
-    /**
-     * 空きマス数カウント
-     */
-    function countEmptyCells(board) {
-      let count = 0;
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          if (board[r][c] === EMPTY) count++;
-        }
-      }
-      return count;
-    }
-
-    /**
-     * AI視点の静的盤面評価関数
-     */
-    function evaluateBoardForAI(board) {
-      let score = 0;
-
-      const centerCol = Math.floor(COLS / 2);
-      let aiCenterCount = 0;
-      let humanCenterCount = 0;
-      for (let r = 0; r < ROWS; r++) {
-        if (board[r][centerCol] === AI) aiCenterCount++;
-        else if (board[r][centerCol] === HUMAN) humanCenterCount++;
-      }
-      score += aiCenterCount * 18;
-      score -= humanCenterCount * 16;
-
-      // 横方向
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c <= COLS - 4; c++) {
-          score += scoreWindow([board[r][c], board[r][c + 1], board[r][c + 2], board[r][c + 3]]);
-        }
+        if (!targetSnapshot) return;
+        state.board = cloneBoard(targetSnapshot.board);
+        state.currentTurn = targetSnapshot.currentTurn;
+        state.lastMove = targetSnapshot.lastMove ? { ...targetSnapshot.lastMove } : null;
+        state.moveLog = targetSnapshot.moveLog.map(item => ({ ...item }));
+        state.lastAiInsight = { ...targetSnapshot.aiInsight };
+        state.gameOver = false;
+        state.winner = null;
+        state.winningCells = [];
+        state.isAiThinking = false;
+        renderAll(false);
+        if (state.currentTurn === AI) scheduleAiTurn();
+        else startTurnTimerIfNeeded();
       }
 
-      // 縦方向
-      for (let c = 0; c < COLS; c++) {
-        for (let r = 0; r <= ROWS - 4; r++) {
-          score += scoreWindow([board[r][c], board[r + 1][c], board[r + 2][c], board[r + 3][c]]);
-        }
+      function resetMatch() {
+        stopTurnTimer();
+        clearTimeout(state.aiTimeoutId);
+        clearPreviewCol();
+        state.board = createEmptyBoard();
+        state.currentTurn = state.humanStarts ? HUMAN : AI;
+        state.gameOver = false;
+        state.winner = null;
+        state.winningCells = [];
+        state.lastMove = null;
+        state.history = [];
+        state.moveLog = [];
+        state.isAiThinking = false;
+        state.lastAiInsight = {
+          col: null, score: 0, depth: 0, nodes: 0,
+          reasoning: '中央列（4列目）を軸に、縦・横・斜めの同時脅威（ダブルスレット）と相手のリーチ阻止を計算します。'
+        };
+        renderAll(false);
+        if (state.currentTurn === AI) scheduleAiTurn();
+        else startTurnTimerIfNeeded();
       }
 
-      // 右下斜め
-      for (let r = 0; r <= ROWS - 4; r++) {
-        for (let c = 0; c <= COLS - 4; c++) {
-          score += scoreWindow([board[r][c], board[r + 1][c + 1], board[r + 2][c + 2], board[r + 3][c + 3]]);
-        }
+      function updateDifficultyUI() {
+        const meta = SHARED_DIFFICULTIES[state.difficulty];
+        dom.difficultyDescText.textContent = meta.c4Desc;
+        dom.headerModeSub.textContent = meta.subTitle;
+        dom.aiNameLabel.textContent = `AI（黄・${meta.shortTag}）`;
+        const baseInactive = 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300';
+        dom.diffEasyBtn.className = state.difficulty === 'easy'
+          ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-emerald-600/25 border-emerald-400 text-emerald-100 shadow'
+          : `${baseInactive} hover:border-emerald-500/50`;
+        dom.diffNormalBtn.className = state.difficulty === 'normal'
+          ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-blue-600/30 border-blue-400 text-blue-100 shadow'
+          : `${baseInactive} hover:border-blue-500/50`;
+        dom.diffHardBtn.className = state.difficulty === 'hard'
+          ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-amber-500/25 border-amber-400 text-amber-100 shadow'
+          : `${baseInactive} hover:border-amber-500/50`;
+        dom.diffImpossibleBtn.className = state.difficulty === 'impossible'
+          ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-gradient-to-r from-red-600 to-rose-700 border-red-400/70 text-white shadow-redGlow'
+          : `${baseInactive} hover:border-red-500/50`;
       }
 
-      // 左下斜め
-      for (let r = 3; r < ROWS; r++) {
-        for (let c = 0; c <= COLS - 4; c++) {
-          score += scoreWindow([board[r][c], board[r - 1][c + 1], board[r - 2][c + 2], board[r - 3][c + 3]]);
-        }
-      }
-
-      return score;
-    }
-
-    /**
-     * 4マスウィンドウの評価スコア計算
-     */
-    function scoreWindow(window) {
-      let aiCount = 0;
-      let humanCount = 0;
-      let emptyCount = 0;
-
-      for (let i = 0; i < 4; i++) {
-        if (window[i] === AI) aiCount++;
-        else if (window[i] === HUMAN) humanCount++;
-        else emptyCount++;
-      }
-
-      if (aiCount > 0 && humanCount > 0) return 0;
-      if (aiCount === 4) return 100000;
-      if (humanCount === 4) return -100000;
-
-      let delta = 0;
-      if (aiCount === 3 && emptyCount === 1) {
-        delta += 140;
-      } else if (aiCount === 2 && emptyCount === 2) {
-        delta += 22;
-      }
-
-      if (humanCount === 3 && emptyCount === 1) {
-        delta -= 175;
-      } else if (humanCount === 2 && emptyCount === 2) {
-        delta -= 20;
-      }
-
-      return delta;
-    }
-
-    /**
-     * AIの狙い・解説文を生成
-     */
-    function buildAiReasoning(board, col, score, difficultyKey) {
-      const cfg = DIFFICULTY_CONFIG[difficultyKey];
-      const tag = `【${cfg.label}】`;
-      if (difficultyKey === 'hard') {
-        if (score >= 900000) {
-          return `${tag} ${col + 1}列目から形勢を決めにかかっています。次の脅威を先読みして防ぎましょう。`;
-        }
-        if (score <= -900000) {
-          return `${tag} 厳しい攻めを受けています！${col + 1}列目でしのぎますが、畳みかければ勝機があります。`;
-        }
-        if (col === 3) {
-          return `${tag} 中央4列目を押さえて圧力をかけています。左右や斜めの連携で揺さぶりましょう。`;
-        }
-        return `${tag} ${col + 1}列目に着手。圧力をかけてきますが、二重リーチや罠を作れればギリギリ突破できます。`;
-      }
-      if (score >= 900000) {
-        return `${tag} ${col + 1}列目への着手から必勝ラインが確定しています。`;
-      }
-      if (score <= -900000) {
-        return `${tag} 厳しい局面ですが、${col + 1}列目で粘り強く対応します。`;
-      }
-      if (col === 3) {
-        return `${tag} 中央4列目を選択。縦・横・斜めの複数ラインを同時に伸ばし、次の攻め手を広げます。`;
-      }
-      if (score > 120) {
-        return `${tag} ${col + 1}列目に打って有利な形勢を拡大。相手の防御が追いつかない二重の脅威を狙います。`;
-      }
-      return `${tag} ${col + 1}列目を選択。あなたの連を作らせず、ライン効率と中央の主導権を計算しました。`;
-    }
-
-    /**
-     * 一手戻す（Undo）処理：自分の直前の手番まで戻して敗因・分岐を検証できるようにする
-     */
-    function handleUndoMove() {
-      if (state.isAiThinking || state.history.length === 0) return;
-
-      stopTurnTimer();
-      clearTimeout(state.aiTimeoutId);
-
-      if (state.gameOver && state.winner) {
-        rollbackLastStat();
-      }
-
-      let targetSnapshot = state.history.pop();
-      while (
-        targetSnapshot &&
-        targetSnapshot.currentTurn !== HUMAN &&
-        state.history.length > 0
-      ) {
-        targetSnapshot = state.history.pop();
-      }
-
-      if (!targetSnapshot) return;
-
-      state.board = cloneBoard(targetSnapshot.board);
-      state.currentTurn = targetSnapshot.currentTurn;
-      state.lastMove = targetSnapshot.lastMove ? { ...targetSnapshot.lastMove } : null;
-      state.moveLog = targetSnapshot.moveLog.map(item => ({ ...item }));
-      state.lastAiInsight = { ...targetSnapshot.aiInsight };
-      state.gameOver = false;
-      state.winner = null;
-      state.winningCells = [];
-      state.isAiThinking = false;
-
-      renderAll(false);
-      if (state.currentTurn === AI) {
-        scheduleAiTurn();
-      } else {
-        startTurnTimerIfNeeded();
-      }
-    }
-
-    /**
-     * Undo時に直近1局の戦績を巻き戻す
-     */
-    function rollbackLastStat() {
-      if (state.stats.games > 0) {
-        state.stats.games -= 1;
-      }
-      if (state.winner === HUMAN && state.stats.wins > 0) {
-        state.stats.wins -= 1;
-      } else if (state.winner === AI && state.stats.losses > 0) {
-        state.stats.losses -= 1;
-      } else if (state.winner === 'DRAW' && state.stats.draws > 0) {
-        state.stats.draws -= 1;
-      }
-      state.stats.streak = 0;
-      saveStats();
-    }
-
-    /**
-     * 盤面をリセットして新しい対局を開始
-     */
-    function resetMatch() {
-      stopTurnTimer();
-      clearTimeout(state.aiTimeoutId);
-      clearPreviewCol();
-
-      state.board = createEmptyBoard();
-      state.currentTurn = state.humanStarts ? HUMAN : AI;
-      state.gameOver = false;
-      state.winner = null;
-      state.winningCells = [];
-      state.lastMove = null;
-      state.history = [];
-      state.moveLog = [];
-      state.isAiThinking = false;
-      state.lastAiInsight = {
-        col: null,
-        score: 0,
-        depth: 0,
-        nodes: 0,
-        reasoning: '中央列（4列目）を軸に、縦・横・斜めの同時脅威（ダブルスレット）と相手のリーチ阻止を計算します。'
-      };
-
-      renderAll(false);
-
-      if (state.currentTurn === AI) {
-        scheduleAiTurn();
-      } else {
-        startTurnTimerIfNeeded();
-      }
-    }
-
-    /**
-     * 4段階難易度ボタンの見た目と説明を更新
-     */
-    function updateDifficultyUI() {
-      const cfg = DIFFICULTY_CONFIG[state.difficulty];
-      dom.difficultyDescText.textContent = cfg.description;
-      dom.headerModeSub.textContent = cfg.subTitle;
-      dom.aiNameLabel.textContent = cfg.shortAiName;
-
-      const baseInactive = 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-slate-950/80 border-slate-800 text-slate-300';
-
-      dom.diffEasyBtn.className = state.difficulty === 'easy'
-        ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-emerald-600/25 border-emerald-400 text-emerald-100 shadow'
-        : `${baseInactive} hover:border-emerald-500/50`;
-
-      dom.diffNormalBtn.className = state.difficulty === 'normal'
-        ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-blue-600/30 border-blue-400 text-blue-100 shadow'
-        : `${baseInactive} hover:border-blue-500/50`;
-
-      dom.diffHardBtn.className = state.difficulty === 'hard'
-        ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-amber-500/25 border-amber-400 text-amber-100 shadow'
-        : `${baseInactive} hover:border-amber-500/50`;
-
-      dom.diffImpossibleBtn.className = state.difficulty === 'impossible'
-        ? 'px-3.5 py-2.5 rounded-xl text-left border transition cursor-pointer bg-gradient-to-r from-red-600 to-rose-700 border-red-400/70 text-white shadow-redGlow'
-        : `${baseInactive} hover:border-red-500/50`;
-    }
-
-    /**
-     * 難易度変更ハンドラ
-     */
-    function selectDifficulty(nextDifficulty) {
-      if (!DIFFICULTY_CONFIG[nextDifficulty]) return;
-      state.difficulty = nextDifficulty;
-      updateDifficultyUI();
-      resetMatch();
-    }
-
-    /**
-     * 15秒ターンタイマー開始
-     */
-    function startTurnTimerIfNeeded() {
-      stopTurnTimer();
-      if (!state.timerEnabled || state.gameOver || state.isAiThinking || state.currentTurn !== HUMAN) {
-        updateTimerBarUI(15.0);
-        return;
-      }
-
-      state.timeLeft = 15.0;
-      updateTimerBarUI(state.timeLeft);
-
-      const tickMs = 100;
-      state.timerId = setInterval(() => {
-        if (state.gameOver || state.currentTurn !== HUMAN || state.isAiThinking) {
-          stopTurnTimer();
+      function startTurnTimerIfNeeded() {
+        stopTurnTimer();
+        if (!state.timerEnabled || state.gameOver || state.isAiThinking || state.currentTurn !== HUMAN || AppRouter.activeApp !== 'c4') {
+          updateTimerBarUI(15.0);
           return;
         }
-
-        state.timeLeft = Math.max(0, +(state.timeLeft - tickMs / 1000).toFixed(1));
+        state.timeLeft = 15.0;
         updateTimerBarUI(state.timeLeft);
+        state.timerId = setInterval(() => {
+          if (state.gameOver || state.currentTurn !== HUMAN || state.isAiThinking || AppRouter.activeApp !== 'c4') {
+            stopTurnTimer();
+            return;
+          }
+          state.timeLeft = Math.max(0, +(state.timeLeft - 0.1).toFixed(1));
+          updateTimerBarUI(state.timeLeft);
+          if (state.timeLeft <= 0) {
+            stopTurnTimer();
+            const openCols = [];
+            for (let c = 0; c < COLS; c++) if (getAvailableRow(state.board, c) !== -1) openCols.push(c);
+            if (openCols.length > 0) {
+              const randCol = openCols[Math.floor(Math.random() * openCols.length)];
+              clearPreviewCol();
+              executeMove(getAvailableRow(state.board, randCol), randCol, HUMAN, true);
+            }
+          }
+        }, 100);
+      }
 
-        if (state.timeLeft <= 0) {
-          stopTurnTimer();
-          const openCols = [];
+      function stopTurnTimer() {
+        if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+      }
+
+      function updateTimerBarUI(seconds) {
+        dom.timerSecondsText.textContent = `${seconds.toFixed(1)}s`;
+        const pct = Math.max(0, Math.min(100, (seconds / 15) * 100));
+        dom.timerProgressBar.style.width = `${pct}%`;
+      }
+
+      function renderAll(animateLastMove = false) {
+        updateDifficultyUI();
+        const cells = dom.boardGrid.children;
+        const winSet = new Set(state.winningCells.map(pt => `${pt.r},${pt.c}`));
+        for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
-            if (getAvailableRow(state.board, c) !== -1) openCols.push(c);
-          }
-          if (openCols.length > 0) {
-            const randCol = openCols[Math.floor(Math.random() * openCols.length)];
-            const targetRow = getAvailableRow(state.board, randCol);
-            clearPreviewCol();
-            executeMove(targetRow, randCol, HUMAN, true);
-          }
-        }
-      }, tickMs);
-    }
-
-    /**
-     * 15秒ターンタイマー停止
-     */
-    function stopTurnTimer() {
-      if (state.timerId) {
-        clearInterval(state.timerId);
-        state.timerId = null;
-      }
-    }
-
-    /**
-     * タイマーゲージUI更新
-     */
-    function updateTimerBarUI(seconds) {
-      dom.timerSecondsText.textContent = `${seconds.toFixed(1)}s`;
-      const pct = Math.max(0, Math.min(100, (seconds / 15) * 100));
-      dom.timerProgressBar.style.width = `${pct}%`;
-
-      if (seconds <= 4.0) {
-        dom.timerSecondsText.className = 'font-mono text-sm text-red-400 animate-pulse';
-      } else if (seconds <= 8.0) {
-        dom.timerSecondsText.className = 'font-mono text-sm text-amber-400';
-      } else {
-        dom.timerSecondsText.className = 'font-mono text-sm text-emerald-400';
-      }
-    }
-
-    /**
-     * 画面全体の描画更新
-     */
-    function renderAll(animateLastMove = false) {
-      updateDifficultyUI();
-      renderBoardCells(animateLastMove);
-      renderStatusAndInsight();
-      renderStats();
-      renderMoveHistory();
-
-      dom.undoBtn.disabled = state.isAiThinking || state.history.length === 0;
-    }
-
-    /**
-     * 42マスのコマ描画を更新
-     */
-    function renderBoardCells(animateLastMove) {
-      const cells = dom.boardGrid.children;
-      const winSet = new Set(state.winningCells.map(pt => `${pt.r},${pt.c}`));
-
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const idx = r * COLS + c;
-          const slot = cells[idx];
-          const val = state.board[r][c];
-          slot.innerHTML = '';
-
-          if (val !== EMPTY) {
-            const disc = document.createElement('div');
-            disc.className = `w-full h-full rounded-full relative ${val === HUMAN ? 'disc-red' : 'disc-yellow'}`;
-
-            if (state.lastMove && state.lastMove.r === r && state.lastMove.c === c) {
-              const marker = document.createElement('span');
-              marker.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-white/85 shadow pointer-events-none block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2';
-              disc.appendChild(marker);
-
-              if (animateLastMove) {
-                const dropDistance = (r + 1) * 56;
-                const duration = Math.min(460, 220 + r * 38);
-                disc.style.setProperty('--drop-start', `-${dropDistance}px`);
-                disc.style.setProperty('--drop-duration', `${duration}ms`);
-                disc.classList.add('disc-drop');
+            const slot = cells[r * COLS + c];
+            const val = state.board[r][c];
+            slot.innerHTML = '';
+            if (val !== EMPTY) {
+              const disc = document.createElement('div');
+              disc.className = `w-full h-full rounded-full relative ${val === HUMAN ? 'disc-red' : 'disc-yellow'}`;
+              if (state.lastMove && state.lastMove.r === r && state.lastMove.c === c) {
+                const marker = document.createElement('span');
+                marker.className = 'w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-white/85 shadow pointer-events-none block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2';
+                disc.appendChild(marker);
+                if (animateLastMove) {
+                  disc.style.setProperty('--drop-start', `-${(r + 1) * 56}px`);
+                  disc.style.setProperty('--drop-duration', `${Math.min(460, 220 + r * 38)}ms`);
+                  disc.classList.add('disc-drop');
+                }
               }
+              if (winSet.has(`${r},${c}`)) disc.classList.add('disc-win');
+              slot.appendChild(disc);
             }
-
-            if (winSet.has(`${r},${c}`)) {
-              disc.classList.add('disc-win');
-            }
-
-            slot.appendChild(disc);
           }
         }
+        renderStatusAndInsight();
+        renderStats();
+        renderMoveHistory();
+        dom.undoBtn.disabled = state.isAiThinking || state.history.length === 0;
       }
-    }
 
-    /**
-     * 手番表示・ステータス・思考解析の更新
-     */
-    function renderStatusAndInsight() {
-      const currentMoveNum = state.moveLog.length + 1;
-      dom.turnCountLabel.textContent = state.gameOver
-        ? `全 ${state.moveLog.length} 手で決着`
-        : `第 ${currentMoveNum} 手`;
-
-      if (state.gameOver) {
-        if (state.winner === HUMAN) {
-          dom.statusHeadline.textContent = 'あなたの勝利！';
-          dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-emerald-400 leading-tight mt-0.5';
-        } else if (state.winner === AI) {
-          dom.statusHeadline.textContent = 'AI の勝利（4目完成）';
+      function renderStatusAndInsight() {
+        dom.turnCountLabel.textContent = state.gameOver ? `全 ${state.moveLog.length} 手で決着` : `第 ${state.moveLog.length + 1} 手`;
+        if (state.gameOver) {
+          dom.statusHeadline.textContent = state.winner === HUMAN ? 'あなたの勝利！' : state.winner === AI ? 'AI の勝利（4目完成）' : '引き分け（満杯）';
+          dom.statusHeadline.className = state.winner === HUMAN ? 'text-xs sm:text-sm font-black text-emerald-400 leading-tight mt-0.5' : 'text-xs sm:text-sm font-black text-red-400 leading-tight mt-0.5';
+        } else if (state.isAiThinking) {
+          dom.statusHeadline.textContent = 'AI が思考中...';
+          dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-amber-300 leading-tight mt-0.5';
+        } else if (state.currentTurn === HUMAN) {
+          dom.statusHeadline.textContent = 'あなたの番（列をタップ）';
           dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-red-400 leading-tight mt-0.5';
         } else {
-          dom.statusHeadline.textContent = '引き分け（満杯）';
+          dom.statusHeadline.textContent = 'AI の手番';
           dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-amber-300 leading-tight mt-0.5';
         }
-      } else if (state.isAiThinking) {
-        dom.statusHeadline.textContent = 'AI が思考中...';
-        dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-amber-300 leading-tight mt-0.5';
-      } else if (state.currentTurn === HUMAN) {
-        dom.statusHeadline.textContent = 'あなたの番（列をタップ）';
-        dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-red-400 leading-tight mt-0.5';
-      } else {
-        dom.statusHeadline.textContent = 'AI の手番';
-        dom.statusHeadline.className = 'text-xs sm:text-sm font-black text-amber-300 leading-tight mt-0.5';
-      }
 
-      if (!state.gameOver && state.currentTurn === HUMAN && !state.isAiThinking) {
-        dom.youCard.className = 'flex items-center gap-2.5 p-2 rounded-xl bg-slate-950 border-2 border-red-500 shadow-redGlow transition';
-        dom.youTurnBadge.textContent = 'あなたの番';
-        dom.youTurnBadge.className = 'text-[11px] font-extrabold text-red-400';
-
-        dom.aiCard.className = 'flex items-center justify-end gap-2.5 p-2 rounded-xl bg-slate-950/70 border border-slate-800 transition text-right opacity-75';
-        dom.aiTurnBadge.textContent = '待機中';
-        dom.aiTurnBadge.className = 'text-[11px] font-bold text-slate-500';
-      } else if (!state.gameOver && (state.currentTurn === AI || state.isAiThinking)) {
-        dom.aiCard.className = 'flex items-center justify-end gap-2.5 p-2 rounded-xl bg-slate-950 border-2 border-amber-400 shadow-yellowGlow transition text-right';
-        dom.aiTurnBadge.textContent = state.isAiThinking ? '思考中...' : 'AIの番';
-        dom.aiTurnBadge.className = 'text-[11px] font-extrabold text-amber-300';
-
-        dom.youCard.className = 'flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/70 border border-slate-800 transition opacity-75';
-        dom.youTurnBadge.textContent = '待機中';
-        dom.youTurnBadge.className = 'text-[11px] font-bold text-slate-500';
-      } else {
-        dom.youCard.className = 'flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-slate-800 transition';
-        dom.aiCard.className = 'flex items-center justify-end gap-2.5 p-2 rounded-xl bg-slate-950/80 border border-slate-800 transition text-right';
-        dom.youTurnBadge.textContent = '対局終了';
-        dom.aiTurnBadge.textContent = '対局終了';
-      }
-
-      dom.aiInsightPanel.classList.toggle('hidden', !state.showEval);
-      if (state.showEval) {
-        dom.aiThinkingPulse.className = state.isAiThinking
-          ? 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping'
-          : 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-
-        dom.aiDepthBadge.textContent = state.lastAiInsight.depth > 0
-          ? `探索深度 ${state.lastAiInsight.depth}`
-          : '探索深度 --';
-
-        dom.aiStateText.textContent = state.isAiThinking
-          ? `${DIFFICULTY_CONFIG[state.difficulty].label}で計算中`
-          : state.gameOver
-            ? '対局完了'
-            : 'あなたの着手待ち';
-
-        dom.aiLastMoveText.textContent = state.lastAiInsight.col !== null
-          ? `${state.lastAiInsight.col + 1} 列目`
-          : '未着手';
-
-        const score = state.lastAiInsight.score;
-        let evalLabel = `${score > 0 ? '+' : ''}${score}`;
-        let evalColor = 'text-slate-200';
-        if (score >= 900000) {
-          evalLabel = 'AI 必勝 (+∞)';
-          evalColor = 'text-amber-300';
-        } else if (score <= -900000) {
-          evalLabel = 'AI 劣勢 (-∞)';
-          evalColor = 'text-emerald-400';
-        } else if (score > 80) {
-          evalLabel = `${score > 0 ? '+' : ''}${score} (AI優勢)`;
-          evalColor = 'text-amber-300';
-        } else if (score < -80) {
-          evalLabel = `${score} (あなた優勢)`;
-          evalColor = 'text-emerald-400';
-        } else {
-          evalLabel = `${score > 0 ? '+' : ''}${score} (互角)`;
-          evalColor = 'text-sky-300';
+        if (!state.gameOver && state.currentTurn === HUMAN && !state.isAiThinking) {
+          dom.youCard.className = 'flex items-center gap-2.5 p-2 rounded-xl bg-slate-950 border-2 border-red-500 shadow-redGlow transition';
+          dom.youTurnBadge.textContent = 'あなたの番';
+          dom.aiCard.className = 'flex items-center justify-end gap-2.5 p-2 rounded-xl bg-slate-950/70 border border-slate-800 transition text-right opacity-75';
+          dom.aiTurnBadge.textContent = '待機中';
+        } else if (!state.gameOver) {
+          dom.aiCard.className = 'flex items-center justify-end gap-2.5 p-2 rounded-xl bg-slate-950 border-2 border-amber-400 shadow-yellowGlow transition text-right';
+          dom.aiTurnBadge.textContent = state.isAiThinking ? '思考中...' : 'AIの番';
+          dom.youCard.className = 'flex items-center gap-2.5 p-2 rounded-xl bg-slate-950/70 border border-slate-800 transition opacity-75';
+          dom.youTurnBadge.textContent = '待機中';
         }
-        dom.aiEvalScoreText.textContent = evalLabel;
-        dom.aiEvalScoreText.className = `font-mono font-extrabold ${evalColor}`;
-        dom.aiReasoningText.textContent = state.lastAiInsight.reasoning;
-      }
-    }
 
-    /**
-     * 戦績表示の更新
-     */
-    function renderStats() {
-      dom.statGames.textContent = String(state.stats.games);
-      dom.statWins.textContent = String(state.stats.wins);
-      dom.statLosses.textContent = String(state.stats.losses);
-      dom.statDraws.textContent = String(state.stats.draws);
-
-      if (state.stats.streak > 0) {
-        dom.streakBadge.textContent = `${state.stats.streak} 連勝中`;
-        dom.streakBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-      } else if (state.stats.streak < 0) {
-        dom.streakBadge.textContent = `${Math.abs(state.stats.streak)} 連敗中`;
-        dom.streakBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold bg-red-500/20 text-red-300 border border-red-500/30';
-      } else {
-        dom.streakBadge.textContent = '記録なし';
-        dom.streakBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold bg-slate-800 text-slate-300';
-      }
-    }
-
-    /**
-     * 着手ログの更新
-     */
-    function renderMoveHistory() {
-      dom.moveHistoryCount.textContent = `${state.moveLog.length} 手`;
-
-      if (state.moveLog.length === 0) {
-        dom.moveHistoryList.innerHTML = '<div class="text-slate-500 text-center py-4">まだ手が指されていません</div>';
-        return;
+        dom.aiInsightPanel.classList.toggle('hidden', !state.showEval);
+        if (state.showEval) {
+          dom.aiDepthBadge.textContent = state.lastAiInsight.depth > 0 ? `探索深度 ${state.lastAiInsight.depth}` : '探索深度 --';
+          dom.aiStateText.textContent = state.isAiThinking ? `${SHARED_DIFFICULTIES[state.difficulty].label}で計算中` : state.gameOver ? '対局完了' : 'あなたの着手待ち';
+          dom.aiLastMoveText.textContent = state.lastAiInsight.col !== null ? `${state.lastAiInsight.col + 1} 列目` : '未着手';
+          const score = state.lastAiInsight.score;
+          dom.aiEvalScoreText.textContent = score >= 900000 ? 'AI 必勝 (+∞)' : score <= -900000 ? 'AI 劣勢 (-∞)' : `${score > 0 ? '+' : ''}${score}`;
+          dom.aiReasoningText.textContent = state.lastAiInsight.reasoning;
+        }
       }
 
-      const itemsHtml = state.moveLog
-        .slice()
-        .reverse()
-        .map(entry => {
+      function renderStats() {
+        dom.statGames.textContent = String(state.stats.games);
+        dom.statWins.textContent = String(state.stats.wins);
+        dom.statLosses.textContent = String(state.stats.losses);
+        dom.statDraws.textContent = String(state.stats.draws);
+        if (state.stats.streak > 0) {
+          dom.streakBadge.textContent = `${state.stats.streak} 連勝中`;
+          dom.streakBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        } else if (state.stats.streak < 0) {
+          dom.streakBadge.textContent = `${Math.abs(state.stats.streak)} 連敗中`;
+          dom.streakBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold bg-red-500/20 text-red-300 border border-red-500/30';
+        } else {
+          dom.streakBadge.textContent = '記録なし';
+          dom.streakBadge.className = 'px-2.5 py-0.5 rounded-full font-extrabold bg-slate-800 text-slate-300';
+        }
+      }
+
+      function renderMoveHistory() {
+        dom.moveHistoryCount.textContent = `${state.moveLog.length} 手`;
+        if (state.moveLog.length === 0) {
+          dom.moveHistoryList.innerHTML = '<div class="text-slate-500 text-center py-4">まだ手が指されていません</div>';
+          return;
+        }
+        dom.moveHistoryList.innerHTML = state.moveLog.slice().reverse().map(entry => {
           const isHuman = entry.player === HUMAN;
-          const badgeColor = isHuman
-            ? 'bg-red-500/20 text-red-300 border-red-500/30'
-            : 'bg-amber-400/20 text-amber-300 border-amber-400/30';
-          const actorName = isHuman ? 'あなた (赤)' : 'AI (黄)';
-          const timeoutTag = entry.wasTimeout ? ' <span class="text-red-400 font-bold">[時間切れ]</span>' : '';
-
+          const badgeColor = isHuman ? 'bg-red-500/20 text-red-300 border-red-500/30' : 'bg-amber-400/20 text-amber-300 border-amber-400/30';
           return `
             <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800/80 rounded-lg px-2.5 py-1.5">
               <div class="flex items-center gap-2">
                 <span class="font-mono text-slate-500 w-7">#${entry.moveNumber}</span>
-                <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeColor}">${actorName}</span>
+                <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeColor}">${isHuman ? 'あなた (赤)' : 'AI (黄)'}</span>
               </div>
-              <div class="font-mono text-slate-200 font-bold">
-                ${entry.col}列目（下から${entry.rowFromBottom}段）${timeoutTag}
-              </div>
+              <div class="font-mono text-slate-200 font-bold">${entry.col}列目（下から${entry.rowFromBottom}段）</div>
             </div>
           `;
-        })
-        .join('');
+        }).join('');
+      }
 
-      dom.moveHistoryList.innerHTML = itemsHtml;
-    }
+      function bindEvents() {
+        dom.resetBtn.addEventListener('click', resetMatch);
+        dom.undoBtn.addEventListener('click', handleUndoMove);
+        dom.diffEasyBtn.addEventListener('click', () => { state.difficulty = 'easy'; resetMatch(); });
+        dom.diffNormalBtn.addEventListener('click', () => { state.difficulty = 'normal'; resetMatch(); });
+        dom.diffHardBtn.addEventListener('click', () => { state.difficulty = 'hard'; resetMatch(); });
+        dom.diffImpossibleBtn.addEventListener('click', () => { state.difficulty = 'impossible'; resetMatch(); });
 
-    /**
-     * イベントリスナー登録
-     */
-    function bindEvents() {
-      dom.resetBtn.addEventListener('click', resetMatch);
-      dom.undoBtn.addEventListener('click', handleUndoMove);
+        dom.timerToggleBtn.addEventListener('click', () => {
+          state.timerEnabled = !state.timerEnabled;
+          if (state.timerEnabled) {
+            dom.timerStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+            dom.timerToggleLabel.textContent = 'ON（15秒制限）';
+            dom.timerBarContainer.classList.remove('hidden');
+            startTurnTimerIfNeeded();
+          } else {
+            dom.timerStatusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+            dom.timerToggleLabel.textContent = 'OFF（無制限特訓）';
+            dom.timerBarContainer.classList.add('hidden');
+            stopTurnTimer();
+          }
+        });
 
-      dom.diffEasyBtn.addEventListener('click', () => selectDifficulty('easy'));
-      dom.diffNormalBtn.addEventListener('click', () => selectDifficulty('normal'));
-      dom.diffHardBtn.addEventListener('click', () => selectDifficulty('hard'));
-      dom.diffImpossibleBtn.addEventListener('click', () => selectDifficulty('impossible'));
-
-      dom.timerToggleBtn.addEventListener('click', () => {
-        state.timerEnabled = !state.timerEnabled;
-        if (state.timerEnabled) {
-          dom.timerStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-          dom.timerToggleLabel.textContent = 'ON（15秒制限）';
-          dom.timerBarContainer.classList.remove('hidden');
-          startTurnTimerIfNeeded();
-        } else {
-          dom.timerStatusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
-          dom.timerToggleLabel.textContent = 'OFF（無制限特訓）';
-          dom.timerBarContainer.classList.add('hidden');
-          stopTurnTimer();
-        }
-      });
-
-      dom.starterToggleBtn.addEventListener('click', () => {
-        state.humanStarts = !state.humanStarts;
-        dom.starterToggleBtn.textContent = state.humanStarts
-          ? '先攻（赤）'
-          : '後攻（黄・AI先攻）';
-        resetMatch();
-      });
-
-      dom.evalVisibilityBtn.addEventListener('click', () => {
-        state.showEval = !state.showEval;
-        dom.evalVisibilityBtn.textContent = state.showEval ? '思考解析：ON' : '思考解析：OFF';
-        renderStatusAndInsight();
-      });
-
-      dom.resetStatsBtn.addEventListener('click', () => {
-        state.stats = { games: 0, wins: 0, losses: 0, draws: 0, streak: 0 };
-        saveStats();
-        renderStats();
-      });
-
-      document.addEventListener('keydown', (e) => {
-        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-
-        if (e.key >= '1' && e.key <= '7') {
-          const colIdx = Number(e.key) - 1;
-          handleHumanColumnClick(colIdx);
-        } else if (e.key.toLowerCase() === 'z') {
-          handleUndoMove();
-        } else if (e.key.toLowerCase() === 'r') {
+        dom.starterToggleBtn.addEventListener('click', () => {
+          state.humanStarts = !state.humanStarts;
+          dom.starterToggleBtn.textContent = state.humanStarts ? '先攻（赤）' : '後攻（黄・AI先攻）';
           resetMatch();
-        }
-      });
-    }
+        });
 
-    // アプリ初期化
-    window.addEventListener('DOMContentLoaded', () => {
+        dom.evalVisibilityBtn.addEventListener('click', () => {
+          state.showEval = !state.showEval;
+          dom.evalVisibilityBtn.textContent = state.showEval ? '思考解析：ON' : '思考解析：OFF';
+          renderStatusAndInsight();
+        });
+
+        dom.resetStatsBtn.addEventListener('click', () => {
+          state.stats = { games: 0, wins: 0, losses: 0, draws: 0, streak: 0 };
+          saveStats();
+          renderStats();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (AppRouter.activeApp !== 'c4') return;
+          if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+          if (e.key >= '1' && e.key <= '7') handleHumanColumnClick(Number(e.key) - 1);
+          else if (e.key.toLowerCase() === 'z') handleUndoMove();
+          else if (e.key.toLowerCase() === 'r') resetMatch();
+        });
+      }
+
       initBoardDOM();
       bindEvents();
       renderAll(false);
-      startTurnTimerIfNeeded();
+
+      return {
+        onEnter() {
+          renderAll(false);
+          if (state.currentTurn === AI && !state.gameOver && !state.isAiThinking) scheduleAiTurn();
+          else startTurnTimerIfNeeded();
+        },
+        pauseBackgroundTimers() {
+          stopTurnTimer();
+          clearTimeout(state.aiTimeoutId);
+          state.isAiThinking = false;
+        }
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * ポータル画面のナビゲーション結線
+     * =========================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('launchChessBtn').addEventListener('click', () => AppRouter.switchTo('chess'));
+      document.getElementById('launchC4Btn').addEventListener('click', () => AppRouter.switchTo('c4'));
+      document.querySelectorAll('[data-back-portal]').forEach(btn => {
+        btn.addEventListener('click', () => AppRouter.switchTo('portal'));
+      });
     });
   </script>
 </body>
